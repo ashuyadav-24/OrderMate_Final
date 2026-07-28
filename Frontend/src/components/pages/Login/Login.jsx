@@ -5,6 +5,7 @@ import { API } from "../../../api/api.js";
 function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [showIntro, setShowIntro] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -243,23 +244,110 @@ function Login() {
           display: flex; align-items: center; gap: 5px;
         }
 
+        /* ── Mobile floating intro window ── */
+        .lg-mobile-intro-backdrop {
+          display: none;
+        }
+
+        .lg-mobile-intro-close {
+          position: absolute; top: 14px; right: 14px;
+          width: 30px; height: 30px; border-radius: 50%;
+          background: rgba(255,255,255,0.06);
+          border: 1px solid rgba(255,255,255,0.12);
+          color: #cbd5e1; font-size: 16px; line-height: 1;
+          display: flex; align-items: center; justify-content: center;
+          cursor: pointer; transition: all 0.2s ease;
+        }
+        .lg-mobile-intro-close:hover {
+          background: rgba(139,92,246,0.18);
+          border-color: rgba(139,92,246,0.35);
+          color: #f1f5f9;
+        }
+
+        .lg-mobile-intro-card {
+          position: relative;
+          background: rgba(15,15,25,0.96);
+          border: 1px solid rgba(139,92,246,0.22);
+          border-radius: 20px;
+          padding: 30px 22px 24px;
+          max-width: 420px; width: 100%;
+          max-height: 82vh; overflow-y: auto;
+          box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+          animation: lgFadeUp 0.35s ease both;
+        }
+
+        .lg-mobile-intro-hint {
+          text-align: center; font-size: 11px; color: #7c8494;
+          margin-top: 18px; letter-spacing: 0.3px;
+        }
+
+        /* Site footer credit */
+        .lg-site-footer {
+          position: relative; z-index: 1;
+          text-align: center; padding: 0 20px 22px;
+          font-size: 11px; color: #6b7280;
+        }
+        .lg-site-footer span { color: #94a3b8; font-weight: 500; }
+
         /* Responsive */
         @media (max-width: 860px) {
           .lg-layout {
             flex-direction: column; gap: 36px;
             padding: 88px 20px 40px; align-items: stretch;
           }
-          .lg-left { max-width: 100%; }
-          .lg-tagline { display: none; }
-          .lg-stats { display: none; }
-          .lg-card { max-width: 100%; }
-          .lg-headline { font-size: 28px; }
+          .lg-left { display: none; }
+          .lg-card { max-width: 100%; order: -1; }
+
+          .lg-mobile-intro-backdrop {
+            display: flex; align-items: center; justify-content: center;
+            position: fixed; inset: 0; z-index: 50;
+            background: rgba(5,5,12,0.72);
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+            padding: 20px;
+          }
         }
       `}</style>
 
       <div className="lg-grid" />
       <div className="lg-orb1" />
       <div className="lg-orb2" />
+
+      {/* Mobile-only floating intro window */}
+      {showIntro && (
+        <div className="lg-mobile-intro-backdrop">
+          <div className="lg-mobile-intro-card">
+            <button
+              className="lg-mobile-intro-close"
+              onClick={() => setShowIntro(false)}
+              aria-label="Close"
+            >
+              ✕
+            </button>
+
+            <h1 className="lg-headline" style={{ fontSize: 26 }}>
+              Group orders,<br />
+              <span className="lg-headline-accent">zero wasted fees.</span>
+            </h1>
+            <p className="lg-tagline" style={{ display: 'block', marginBottom: 24 }}>
+              OrderMate lets hostel students pool their Instamart, Zepto, Blinkit and more orders — hit the free-delivery minimum together and everyone saves.
+            </p>
+
+            <div className="lg-features">
+              {features.map((f, i) => (
+                <div className="lg-feature" key={i}>
+                  <div className="lg-feat-icon">{f.icon}</div>
+                  <div>
+                    <div className="lg-feat-title">{f.title}</div>
+                    <div className="lg-feat-desc">{f.desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <p className="lg-mobile-intro-hint">Tap ✕ or scroll down to sign in →</p>
+          </div>
+        </div>
+      )}
 
       {/* Logo */}
       <div style={{ position: 'absolute', top: 24, right: 28, textAlign: 'right', zIndex: 10 }}>
@@ -337,6 +425,10 @@ function Login() {
           </p>
         </div>
 
+      </div>
+
+      <div className="lg-site-footer">
+        Created by: <span>Ashutosh Singh</span> (NIT Jamshedpur)
       </div>
     </div>
   );
