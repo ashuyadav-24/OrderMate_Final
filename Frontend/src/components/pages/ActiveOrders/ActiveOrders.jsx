@@ -8,6 +8,7 @@ import { useTabNotifications } from "../../../hooks/useTabNotifications.js";
 
 function ActiveOrders() {
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [requestedIds, setRequestedIds] = useState(
     () => JSON.parse(localStorage.getItem("requestedIds") || "[]")
   );
@@ -44,6 +45,7 @@ function ActiveOrders() {
       const res = await API.get("/orders");
       const fetchedOrders = res.data || [];
       setOrders(fetchedOrders);
+      setLoading(false);
 
       // Auto-clean requestedIds: if user is already a participant, remove from pending list
       setRequestedIds((prev) => {
@@ -59,6 +61,7 @@ function ActiveOrders() {
       });
     } catch (err) {
       console.log(err);
+      setLoading(false);
     }
   };
 
@@ -282,7 +285,17 @@ function ActiveOrders() {
 
       {/* Orders */}
       <div style={{ position: 'relative', zIndex: 5 }}>
-        {orders.length === 0 ? (
+        {loading ? (
+          // Skeleton loader — prevents "No Active Orders" flash
+          [1,2,3].map(i => (
+            <div key={i} className="ao-card" style={{ opacity: 0.4 }}>
+              <div style={{ height: 18, width: '40%', background: 'rgba(255,255,255,0.08)', borderRadius: 6, marginBottom: 10 }} />
+              <div style={{ height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 4, margin: '12px 0' }} />
+              <div style={{ height: 12, width: '60%', background: 'rgba(255,255,255,0.06)', borderRadius: 4, marginBottom: 8 }} />
+              <div style={{ height: 40, background: 'rgba(255,255,255,0.04)', borderRadius: 12, marginTop: 14 }} />
+            </div>
+          ))
+        ) : orders.length === 0 ? (
           <div className="ao-empty">
             <div className="ao-empty-icon">😴</div>
             <div className="ao-empty-title">No Active Orders</div>
