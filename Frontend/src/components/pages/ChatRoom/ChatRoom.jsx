@@ -100,6 +100,11 @@ function ChatRoom() {
   }, [messages]);
 
   const sendMessage = () => {
+
+    console.log("📤 Sending message:", {
+    orderId,
+    text: msg.trim()
+  });
     if (!msg.trim()) return;
     socket.emit("sendMessage", { orderId, text: msg.trim() });
     setMsg("");

@@ -38,6 +38,7 @@ function CreateOrder() {
   };
 
   return (
+     
     <div style={{ minHeight: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 24px', position: 'relative', fontFamily: "'DM Sans', sans-serif" }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
@@ -167,10 +168,47 @@ function CreateOrder() {
       <div className="co-orb2" />
 
       {/* Logo */}
-      <div style={{ position: 'absolute', top: 24, right: 28, textAlign: 'right' }}>
-        <div className="co-logo">OrderMate</div>
-        <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>Order together. Save together.</div>
-      </div>
+      <div
+  style={{
+    position: 'absolute',
+    top: 24,
+    left: 28,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    zIndex: 10
+  }}
+>
+  <button
+    onClick={() => navigate('/')}
+    style={{
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      border: '1px solid rgba(255,255,255,0.08)',
+      background: 'rgba(255,255,255,0.04)',
+      color: '#94a3b8',
+      fontSize: 16,
+      cursor: 'pointer'
+    }}
+  >
+    🏠
+  </button>
+</div>
+
+<div
+  style={{
+    position: 'absolute',
+    top: 24,
+    right: 28,
+    textAlign: 'right'
+  }}
+>
+  <div className="co-logo">OrderMate</div>
+  <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+    Order together. Save together.
+  </div>
+</div>
 
       <div className="co-card">
         <div className="co-title">Create Order</div>
