@@ -200,7 +200,7 @@ function Home() {
           {/* Greeting */}
           <div className="om-fade-up">
             <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 4 }}>
-              {user.hostelName ? `🏠 Hostel ${user.hostelName} · ` : ""}
+              {user.hostelName ? `🏠 ${user.hostelName} · ` : ""}
               {user.collegeName || "NIT Jamshedpur"}
             </div>
             <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 28, fontWeight: 800, margin: 0, letterSpacing: "-0.6px", color: "#FFFFFF" }}>
