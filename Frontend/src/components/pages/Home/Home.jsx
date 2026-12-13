@@ -1,28 +1,45 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { API } from "../../../api/api.js";
-import { socket } from "../../../socket";
-import { Bell, Power } from "lucide-react";
+import { socket, ensureSocketConnected } from "../../../socket";
+import {
+  Bell,
+  Power,
+  Plus,
+  Compass,
+  Sparkles,
+  Home as HomeIcon,
+  MessageCircle,
+  Users,
+  Clock,
+  ArrowRight,
+  ShoppingBag,
+} from "lucide-react";
 import { usePushNotifications } from "../../../hooks/usePushNotifications";
 import { useTabNotifications } from "../../../hooks/useTabNotifications";
+import ProfileModal from "../../ProfileModal.jsx";
 
 function Home() {
   const navigate = useNavigate();
-  usePushNotifications(); // registers SW + subscribes to web push
-  const { notify } = useTabNotifications(); // sound + tab blink
+  usePushNotifications();
+  const { notify } = useTabNotifications();
 
   const getStoredUser = () => {
     try {
       const raw = localStorage.getItem("user");
       if (!raw || raw === "undefined" || raw === "null") return null;
       const p = JSON.parse(raw);
-      return p._id ? p : (p.user || null);
-    } catch { return null; }
+      return p._id ? p : p.user || null;
+    } catch {
+      return null;
+    }
   };
 
   const [user, setUser] = useState(getStoredUser);
   const [requests, setRequests] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [showBell, setShowBell] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [toast, setToast] = useState(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const bellRef = useRef(null);
@@ -37,7 +54,7 @@ function Home() {
       const res = await API.get("/auth/me");
       setUser(res.data.user);
       localStorage.setItem("user", JSON.stringify(res.data.user));
-    } catch (err) {
+    } catch {
       if (!getStoredUser()) navigate("/");
     }
   };
@@ -45,32 +62,48 @@ function Home() {
   const fetchRequests = async () => {
     try {
       const res = await API.get("/requests/my-pending");
-      setRequests(res.data);
+      setRequests(res.data || []);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  const fetchOrders = async () => {
+    try {
+      const res = await API.get("/orders");
+      setOrders(res.data || []);
     } catch (err) {
       console.log(err);
     }
   };
 
   useEffect(() => {
+    ensureSocketConnected();
     fetchUser();
     fetchRequests();
-    const interval = setInterval(fetchRequests, 3000);
+    fetchOrders();
+    const interval = setInterval(() => {
+      fetchRequests();
+      fetchOrders();
+    }, 4000);
     return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
     if (user?._id) {
+      ensureSocketConnected();
       socket.emit("joinUserRoom");
     }
-  }, [user]);
+  }, [user?._id]);
 
   useEffect(() => {
-    socket.on("newRequest", (data) => {
+    const handleNewRequest = (data) => {
       showToast(`📩 ${data.name} (@${data.userName}) wants to join!`, "info");
-      notify("New join request!"); // 🔊 sound + tab blink
+      notify("New join request!");
       fetchRequests();
-    });
-    return () => socket.off("newRequest");
+    };
+    socket.on("newRequest", handleNewRequest);
+    return () => socket.off("newRequest", handleNewRequest);
   }, []);
 
   useEffect(() => {
@@ -88,7 +121,7 @@ function Home() {
       await API.patch(`/requests/${id}/accept`);
       fetchRequests();
       navigate(`/chat/${orderId}`);
-    } catch (err) {
+    } catch {
       showToast("Failed to accept request", "error");
     }
   };
@@ -98,7 +131,7 @@ function Home() {
       await API.patch(`/requests/${id}/decline`);
       fetchRequests();
       showToast("Request declined", "info");
-    } catch (err) {
+    } catch {
       showToast("Failed to decline request", "error");
     }
   };
@@ -111,285 +144,494 @@ function Home() {
 
   if (!user) {
     return (
-      <div style={{ minHeight: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ color: '#4b5563', fontSize: 14 }}>Loading...</p>
+      <div style={{ minHeight: "100vh", background: "#080810", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <p style={{ color: "#64748b", fontSize: 14 }}>Loading OrderMate...</p>
       </div>
     );
   }
 
+  const initials = (user.name || user.userName || "U")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+
+  const liveOrders = orders.filter((o) => o.status !== "closed");
+  const myChats = liveOrders.filter((o) => {
+    const isAdmin = String(o.admin?._id || o.admin) === String(user._id);
+    const isMember = o.participants?.some((p) => String(p.userId?._id || p.userId) === String(user._id));
+    return (isAdmin && o.isChatEnabled) || isMember;
+  });
+
+  const quickPlatforms = [
+    { id: "instamart", name: "Instamart", emoji: "🛒", color: "rgba(249, 115, 22, 0.16)", border: "rgba(249, 115, 22, 0.35)" },
+    { id: "blinkit", name: "Blinkit", emoji: "💛", color: "rgba(234, 179, 8, 0.16)", border: "rgba(234, 179, 8, 0.35)" },
+    { id: "zepto", name: "Zepto", emoji: "⚡", color: "rgba(168, 85, 247, 0.18)", border: "rgba(168, 85, 247, 0.4)" },
+    { id: "amazon", name: "Amazon", emoji: "📦", color: "rgba(59, 130, 246, 0.16)", border: "rgba(59, 130, 246, 0.35)" },
+    { id: "flipkart", name: "Flipkart", emoji: "🛍️", color: "rgba(14, 165, 233, 0.16)", border: "rgba(14, 165, 233, 0.35)" },
+  ];
+
+  const platformEmoji = {
+    instamart: "🛒",
+    blinkit: "💛",
+    zepto: "⚡",
+    amazon: "📦",
+    flipkart: "🛍️",
+    bigbasket: "🧺",
+    jiomart: "🔵",
+  };
+
+  const getTimeLeft = (expiresAt) => {
+    const diff = new Date(expiresAt) - Date.now();
+    if (diff <= 0) return "Expired";
+    const min = Math.floor(diff / 60000);
+    return `${min}m left`;
+  };
+
   return (
-    <div style={{ minHeight: '100vh', background: '#080810', padding: '32px 24px', position: 'relative', fontFamily: "'DM Sans', sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: "#07070e", padding: "24px 20px 40px", position: "relative", fontFamily: "'DM Sans', sans-serif", color: "#e2e8f0" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600;700&display=swap');
 
         .hm-grid {
           position: fixed; inset: 0;
           background-image:
-            linear-gradient(rgba(139,92,246,0.04) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(139,92,246,0.04) 1px, transparent 1px);
+            linear-gradient(rgba(139,92,246,0.035) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(139,92,246,0.035) 1px, transparent 1px);
           background-size: 48px 48px; pointer-events: none;
         }
-        .hm-orb {
-          position: fixed; top: -80px; right: -80px;
-          width: 380px; height: 380px;
-          background: radial-gradient(circle, rgba(109,40,217,0.2) 0%, transparent 70%);
+        .hm-orb1 {
+          position: fixed; top: -120px; right: -80px; width: 420px; height: 420px;
+          background: radial-gradient(circle, rgba(124,58,237,0.22) 0%, transparent 70%);
           pointer-events: none;
         }
-        .hm-logo {
+        .hm-orb2 {
+          position: fixed; bottom: -140px; left: -100px; width: 380px; height: 380px;
+          background: radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%);
+          pointer-events: none;
+        }
+        .hm-container {
+          max-width: 1040px; margin: 0 auto; position: relative; z-index: 5;
+        }
+        .hm-brand {
           font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px;
-          background: linear-gradient(135deg, #a78bfa, #60a5fa);
+          background: linear-gradient(135deg, #c4b5fd, #60a5fa);
           -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+          display: flex; align-items: center; gap: 8px;
         }
-        .hm-welcome {
-          font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700;
-          color: #f1f5f9; letter-spacing: -0.5px;
-        }
-        .hm-college { font-size: 13px; color: #4b5563; margin-top: 4px; }
-
         .hm-icon-btn {
-          padding: 10px; border-radius: 12px; border: none; cursor: pointer;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.08);
-          display: flex; align-items: center; justify-content: center;
-          transition: all 0.2s ease;
+          padding: 10px; border-radius: 12px; cursor: pointer;
+          background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+          display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;
         }
-        .hm-icon-btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(139,92,246,0.3); }
-        .hm-icon-btn:active { transform: scale(0.95); }
-
-        .hm-card {
-          background: rgba(15,15,25,0.7);
-          border: 1px solid rgba(255,255,255,0.07);
-          border-radius: 20px; padding: 24px;
-          cursor: pointer; transition: all 0.25s ease;
+        .hm-icon-btn:hover { background: rgba(255,255,255,0.09); border-color: rgba(139,92,246,0.35); }
+        .hm-profile-pill {
+          display: flex; align-items: center; gap: 9px; padding: 5px 12px 5px 6px;
+          border-radius: 14px; background: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.09); cursor: pointer; transition: all 0.2s ease;
+        }
+        .hm-profile-pill:hover { background: rgba(139,92,246,0.12); border-color: rgba(139,92,246,0.38); }
+        .hm-avatar-circle {
+          width: 30px; height: 30px; border-radius: 10px;
+          background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+          color: #fff; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 12px;
+          display: flex; align-items: center; justify-content: center;
+        }
+        .hm-hero {
+          background: linear-gradient(135deg, rgba(124,58,237,0.16), rgba(37,99,235,0.10), rgba(16,185,129,0.06));
+          border: 1px solid rgba(139,92,246,0.24);
+          border-radius: 24px; padding: 28px; margin-bottom: 22px;
           position: relative; overflow: hidden;
         }
-        .hm-card::before {
-          content: ''; position: absolute; inset: 0;
-          background: linear-gradient(135deg, rgba(124,58,237,0.08), rgba(99,102,241,0.04));
-          opacity: 0; transition: opacity 0.25s ease;
+        .hm-hero-grid {
+          display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;
         }
-        .hm-card:hover { border-color: rgba(139,92,246,0.35); transform: translateY(-2px); }
-        .hm-card:hover::before { opacity: 1; }
-        .hm-card:active { transform: scale(0.98) translateY(0); }
+        .hm-stats-row {
+          display: flex; gap: 12px; flex-wrap: wrap;
+        }
+        .hm-stat-box {
+          background: rgba(8,8,16,0.65); border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 16px; padding: 12px 18px; min-width: 112px;
+          backdrop-filter: blur(12px);
+        }
+        .hm-stat-val {
+          font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: #f8fafc;
+        }
+        .hm-stat-lbl { font-size: 11px; color: #94a3b8; margin-top: 2px; }
 
-        .hm-card-icon {
-          font-size: 28px; margin-bottom: 12px;
+        .hm-platforms {
+          display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px;
         }
-        .hm-card-title {
-          font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700;
-          color: #e2e8f0; margin-bottom: 6px;
+        .hm-plat-chip {
+          display: flex; align-items: center; gap: 8px; padding: 10px 15px;
+          border-radius: 14px; font-size: 13px; font-weight: 600; color: #f1f5f9;
+          cursor: pointer; transition: transform 0.18s ease, filter 0.18s ease;
         }
-        .hm-card-sub { font-size: 13px; color: #4b5563; }
+        .hm-plat-chip:hover { transform: translateY(-2px); filter: brightness(1.15); }
+
+        .hm-actions-grid {
+          display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 26px;
+        }
+        .hm-card {
+          background: rgba(15,15,25,0.82); border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 22px; padding: 24px; cursor: pointer;
+          transition: all 0.25s ease; position: relative; overflow: hidden;
+        }
+        .hm-card:hover { border-color: rgba(139,92,246,0.45); transform: translateY(-3px); box-shadow: 0 18px 40px rgba(0,0,0,0.4); }
+        .hm-card-icon-wrap {
+          width: 48px; height: 48px; border-radius: 14px;
+          display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
+        }
+        .hm-card-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; color: #f8fafc; margin-bottom: 6px; }
+        .hm-card-sub { font-size: 13px; color: #94a3b8; line-height: 1.5; }
+
+        .hm-section-head {
+          display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+        }
+        .hm-section-title {
+          font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; color: #f1f5f9;
+          display: flex; align-items: center; gap: 8px;
+        }
+        .hm-mini-orders {
+          display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;
+        }
+        .hm-mini-card {
+          background: rgba(14,14,24,0.85); border: 1px solid rgba(255,255,255,0.07);
+          border-radius: 18px; padding: 18px; transition: border-color 0.2s;
+        }
+        .hm-mini-card:hover { border-color: rgba(139,92,246,0.3); }
 
         .hm-badge {
-          position: absolute; top: -1px; right: -1px;
-          width: 16px; height: 16px; border-radius: 50%;
-          background: #ef4444; color: #fff;
-          font-size: 9px; font-weight: 700;
-          display: flex; align-items: center; justify-content: center;
+          position: absolute; top: -2px; right: -2px; width: 17px; height: 17px;
+          border-radius: 50%; background: #ef4444; color: #fff;
+          font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;
         }
-
         .hm-dropdown {
-          position: absolute; right: 0; top: calc(100% + 10px);
-          width: 288px; background: rgba(12,12,20,0.95);
-          border: 1px solid rgba(139,92,246,0.2);
-          backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-          border-radius: 18px; padding: 16px; z-index: 100;
-          box-shadow: 0 24px 48px rgba(0,0,0,0.5);
+          position: absolute; right: 0; top: calc(100% + 10px); width: 300px;
+          background: rgba(12,12,22,0.98); border: 1px solid rgba(139,92,246,0.25);
+          backdrop-filter: blur(20px); border-radius: 18px; padding: 16px; z-index: 100;
+          box-shadow: 0 24px 48px rgba(0,0,0,0.6);
         }
-        .hm-dropdown::before {
-          content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(167,139,250,0.4), transparent);
-        }
-        .hm-drop-title {
-          font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
-          color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;
-          margin-bottom: 14px;
-        }
-        .hm-req-item {
-          padding-bottom: 14px; margin-bottom: 14px;
-          border-bottom: 1px solid rgba(255,255,255,0.05);
-        }
+        .hm-req-item { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.06); }
         .hm-req-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-        .hm-req-name { font-size: 13px; color: #cbd5e1; }
-        .hm-req-platform { color: #a78bfa; font-weight: 600; }
-        .hm-req-btns { display: flex; gap: 8px; margin-top: 10px; }
         .hm-accept-btn, .hm-decline-btn {
-          flex: 1; padding: 8px; border-radius: 10px; border: none;
-          font-size: 12px; font-weight: 600; cursor: pointer;
-          font-family: 'DM Sans', sans-serif; transition: all 0.2s ease;
+          flex: 1; padding: 8px; border-radius: 10px; border: none; font-size: 12px; font-weight: 600; cursor: pointer;
         }
-        .hm-accept-btn { background: rgba(5,150,105,0.2); color: #34d399; border: 1px solid rgba(52,211,153,0.25); }
-        .hm-accept-btn:hover { background: rgba(5,150,105,0.3); }
-        .hm-decline-btn { background: rgba(220,38,38,0.15); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
-        .hm-decline-btn:hover { background: rgba(220,38,38,0.25); }
+        .hm-accept-btn { background: rgba(5,150,105,0.2); color: #34d399; border: 1px solid rgba(52,211,153,0.28); }
+        .hm-decline-btn { background: rgba(220,38,38,0.16); color: #f87171; border: 1px solid rgba(248,113,113,0.25); }
 
         .hm-modal-overlay {
-          position: fixed; inset: 0; background: rgba(0,0,0,0.7);
-          backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+          position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
           z-index: 999; display: flex; align-items: center; justify-content: center; padding: 24px;
         }
         .hm-modal {
-          background: rgba(12,12,20,0.98);
-          border: 1px solid rgba(239,68,68,0.25);
-          border-radius: 22px; padding: 28px;
-          width: 100%; max-width: 340px;
-          box-shadow: 0 32px 64px rgba(0,0,0,0.6);
+          background: rgba(12,12,20,0.98); border: 1px solid rgba(239,68,68,0.25);
+          border-radius: 22px; padding: 28px; width: 100%; max-width: 340px;
         }
-        .hm-modal-title {
-          font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700;
-          color: #f1f5f9; margin-bottom: 8px;
-        }
-        .hm-modal-sub { font-size: 13px; color: #4b5563; margin-bottom: 24px; line-height: 1.6; }
-        .hm-modal-btns { display: flex; gap: 10px; }
-        .hm-cancel-btn {
-          flex: 1; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
-          background: rgba(255,255,255,0.04); color: #94a3b8;
-          font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
-          cursor: pointer; transition: all 0.2s ease;
-        }
-        .hm-cancel-btn:hover { background: rgba(255,255,255,0.08); }
-        .hm-logout-btn {
-          flex: 1; padding: 12px; border-radius: 12px; border: none;
-          background: linear-gradient(135deg, #dc2626, #b91c1c);
-          color: #fff; font-family: 'DM Sans', sans-serif;
-          font-size: 13px; font-weight: 600; cursor: pointer;
-          transition: all 0.2s ease;
-        }
-        .hm-logout-btn:hover { opacity: 0.9; }
-        .hm-logout-btn:active { transform: scale(0.97); }
-
         .hm-toast {
           position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
           z-index: 9999; padding: 12px 22px; border-radius: 12px;
-          font-size: 13px; font-weight: 500; color: #fff;
-          font-family: 'DM Sans', sans-serif;
-          box-shadow: 0 8px 32px rgba(0,0,0,0.5); max-width: 320px; text-align: center;
-          animation: slideDown 0.3s ease;
-        }
-        @keyframes slideDown {
-          from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
-          to { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-
-        .hm-footer {
-          text-align: center; padding: 40px 0 8px;
-        }
-        .hm-footer-logo {
-          font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px;
-          background: linear-gradient(135deg, #a78bfa, #60a5fa);
-          -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-        }
-        .hm-footer-tag { font-size: 11px; color: #1f2937; margin-top: 4px; }
-
-        .hm-divider {
-          height: 1px; background: rgba(255,255,255,0.05);
-          margin: 12px 0;
+          font-size: 13px; font-weight: 500; color: #fff; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
         }
       `}</style>
 
       <div className="hm-grid" />
-      <div className="hm-orb" />
+      <div className="hm-orb1" />
+      <div className="hm-orb2" />
 
-      {/* Toast */}
       {toast && (
-        <div className="hm-toast" style={{
-          background: toast.type === 'success'
-            ? 'linear-gradient(135deg,#059669,#047857)'
-            : toast.type === 'error'
-            ? 'linear-gradient(135deg,#dc2626,#b91c1c)'
-            : 'linear-gradient(135deg,#7c3aed,#4f46e5)'
-        }}>
+        <div
+          className="hm-toast"
+          style={{
+            background:
+              toast.type === "success"
+                ? "linear-gradient(135deg,#059669,#047857)"
+                : toast.type === "error"
+                ? "linear-gradient(135deg,#dc2626,#b91c1c)"
+                : "linear-gradient(135deg,#7c3aed,#4f46e5)",
+          }}
+        >
           {toast.msg}
         </div>
       )}
 
-      {/* Logout Modal */}
+      <ProfileModal
+        isOpen={showProfile}
+        onClose={() => setShowProfile(false)}
+        user={user}
+        onUserUpdated={(updated) => setUser(updated)}
+        onToast={showToast}
+      />
+
       {showLogoutConfirm && (
         <div className="hm-modal-overlay">
           <div className="hm-modal">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-              <div style={{ padding: '8px', background: 'rgba(239,68,68,0.15)', borderRadius: 10, display: 'flex' }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+              <div style={{ padding: 8, background: "rgba(239,68,68,0.15)", borderRadius: 10, display: "flex" }}>
                 <Power size={18} color="#ef4444" />
               </div>
-              <div className="hm-modal-title">Log out?</div>
+              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 18, fontWeight: 700, color: "#f1f5f9" }}>Log out?</div>
             </div>
-            <div className="hm-modal-sub">You'll need to verify your email again to log back in.</div>
-            <div className="hm-modal-btns">
-              <button onClick={() => setShowLogoutConfirm(false)} className="hm-cancel-btn">Cancel</button>
-              <button onClick={handleLogout} className="hm-logout-btn">Log out</button>
+            <div style={{ fontSize: 13, color: "#94a3b8", marginBottom: 22, lineHeight: 1.5 }}>
+              You'll need to verify your email again to log back in.
+            </div>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                style={{
+                  flex: 1, padding: 11, borderRadius: 12, border: "1px solid rgba(255,255,255,0.08)",
+                  background: "rgba(255,255,255,0.04)", color: "#94a3b8", fontWeight: 600, cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleLogout}
+                style={{
+                  flex: 1, padding: 11, borderRadius: 12, border: "none",
+                  background: "linear-gradient(135deg, #dc2626, #b91c1c)", color: "#fff", fontWeight: 600, cursor: "pointer",
+                }}
+              >
+                Log out
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Top Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 40, position: 'relative', zIndex: 10 }}>
-        <div>
-          <div className="hm-welcome">Hey, {user.name || "User"} 👋</div>
-          <div className="hm-college">{user.collegeName || "No college"}</div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {/* Bell */}
-          <div ref={bellRef} style={{ position: 'relative' }}>
-            <button onClick={() => setShowBell(!showBell)} className="hm-icon-btn" style={{ position: 'relative' }}>
-              <Bell size={20} color="#a78bfa" />
-              {requests.length > 0 && (
-                <span className="hm-badge">{requests.length}</span>
-              )}
-            </button>
-            {showBell && (
-              <div className="hm-dropdown">
-                <div className="hm-drop-title">Join Requests</div>
-                {requests.length === 0 ? (
-                  <p style={{ fontSize: 13, color: '#374151' }}>No new requests</p>
-                ) : (
-                  requests.map((req) => (
-                    <div key={req._id} className="hm-req-item">
-                      <div className="hm-req-name">
-                        <strong style={{ color: '#e2e8f0' }}>{req.userId?.name}</strong>{" "}
-                        wants to join{" "}
-                        <span className="hm-req-platform capitalize">{req.orderId?.platform}</span>
-                      </div>
-                      <div className="hm-req-btns">
-                        <button onClick={() => handleAccept(req._id, req.orderId._id)} className="hm-accept-btn">✓ Accept</button>
-                        <button onClick={() => handleDecline(req._id)} className="hm-decline-btn">✕ Decline</button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+      <div className="hm-container">
+        {/* Top Navbar */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24, gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className="hm-brand">⚡ OrderMate</div>
+            {user.hostelName && (
+              <span
+                onClick={() => setShowProfile(true)}
+                style={{
+                  display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px",
+                  borderRadius: 20, background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.28)",
+                  color: "#34d399", fontSize: 11, fontWeight: 600, cursor: "pointer",
+                }}
+              >
+                <HomeIcon size={11} /> {user.hostelName}
+              </span>
             )}
           </div>
-          {/* Power */}
-          <button onClick={() => setShowLogoutConfirm(true)} className="hm-icon-btn">
-            <Power size={20} color="#4b5563" />
-          </button>
-        </div>
-      </div>
 
-      {/* Action Cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'relative', zIndex: 5 }}>
-        <div onClick={() => navigate("/create-order")} className="hm-card">
-          <div className="hm-card-icon">🛒</div>
-          <div className="hm-card-title">Create New Order</div>
-          <div className="hm-card-sub">Start a group order and let others join</div>
-          <div style={{ position: 'absolute', bottom: 20, right: 20, color: '#4b5563', fontSize: 18 }}>→</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {/* Profile Avatar Button */}
+            <button onClick={() => setShowProfile(true)} className="hm-profile-pill" title="View & Edit Profile">
+              <div className="hm-avatar-circle">{initials}</div>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "#e2e8f0" }}>
+                {user.name?.split(" ")[0] || "Profile"}
+              </span>
+            </button>
+
+            {/* Bell */}
+            <div ref={bellRef} style={{ position: "relative" }}>
+              <button onClick={() => setShowBell(!showBell)} className="hm-icon-btn" style={{ position: "relative" }} title="Join Requests">
+                <Bell size={19} color="#a78bfa" />
+                {requests.length > 0 && <span className="hm-badge">{requests.length}</span>}
+              </button>
+              {showBell && (
+                <div className="hm-dropdown">
+                  <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 12, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 }}>
+                    Join Requests
+                  </div>
+                  {requests.length === 0 ? (
+                    <p style={{ fontSize: 13, color: "#64748b" }}>No new requests</p>
+                  ) : (
+                    requests.map((req) => (
+                      <div key={req._id} className="hm-req-item">
+                        <div style={{ fontSize: 13, color: "#cbd5e1" }}>
+                          <strong style={{ color: "#f8fafc" }}>{req.userId?.name}</strong> wants to join{" "}
+                          <span style={{ color: "#a78bfa", fontWeight: 600, textTransform: "capitalize" }}>{req.orderId?.platform}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                          <button onClick={() => handleAccept(req._id, req.orderId._id)} className="hm-accept-btn">✓ Accept</button>
+                          <button onClick={() => handleDecline(req._id)} className="hm-decline-btn">✕ Decline</button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Logout */}
+            <button onClick={() => setShowLogoutConfirm(true)} className="hm-icon-btn" title="Log out">
+              <Power size={19} color="#64748b" />
+            </button>
+          </div>
         </div>
 
-        <div onClick={() => navigate("/active-orders")} className="hm-card">
-          <div className="hm-card-icon">⏱️</div>
-          <div className="hm-card-title">View Active Orders</div>
-          <div className="hm-card-sub">See ongoing orders in your hostel</div>
-          <div style={{ position: 'absolute', bottom: 20, right: 20, color: '#4b5563', fontSize: 18 }}>→</div>
-        </div>
-      </div>
+        {/* Hero Welcome Banner */}
+        <div className="hm-hero">
+          <div className="hm-hero-grid">
+            <div>
+              <div style={{ fontSize: 12, color: "#c4b5fd", fontWeight: 600, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
+                <Sparkles size={13} /> {user.collegeName || "Campus Group Ordering"}
+              </div>
+              <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: 28, fontWeight: 800, color: "#f8fafc", margin: 0, letterSpacing: "-0.6px" }}>
+                Hey, {user.name || "User"} 👋
+              </h1>
+              <p style={{ fontSize: 14, color: "#94a3b8", marginTop: 6, maxWidth: 460 }}>
+                Pool carts with hostelmates, split delivery fees, and coordinate in real-time chat.
+              </p>
+            </div>
 
-      {/* Footer */}
-      <div className="hm-footer">
-        <div className="hm-divider" />
-        <div className="hm-footer-logo">OrderMate</div>
-        <div className="hm-footer-tag">Order together. Save together.</div>
+            <div className="hm-stats-row">
+              <div className="hm-stat-box">
+                <div className="hm-stat-val" style={{ color: "#34d399" }}>{liveOrders.length}</div>
+                <div className="hm-stat-lbl">Live Orders</div>
+              </div>
+              <div className="hm-stat-box">
+                <div className="hm-stat-val" style={{ color: "#60a5fa" }}>{myChats.length}</div>
+                <div className="hm-stat-lbl">Active Chats</div>
+              </div>
+              <div className="hm-stat-box">
+                <div className="hm-stat-val" style={{ color: "#c084fc" }}>{requests.length}</div>
+                <div className="hm-stat-lbl">Requests</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Launch Platforms */}
+        <div style={{ marginBottom: 10, fontSize: 12, fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 0.8 }}>
+          Quick Start Order
+        </div>
+        <div className="hm-platforms">
+          {quickPlatforms.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => navigate("/create-order", { state: { platform: p.id } })}
+              className="hm-plat-chip"
+              style={{ background: p.color, border: `1px solid ${p.border}` }}
+            >
+              <span>{p.emoji}</span>
+              <span>{p.name}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Primary Action Cards */}
+        <div className="hm-actions-grid">
+          <div onClick={() => navigate("/create-order")} className="hm-card">
+            <div className="hm-card-icon-wrap" style={{ background: "rgba(124,58,237,0.2)", border: "1px solid rgba(139,92,246,0.35)" }}>
+              <Plus size={22} color="#c4b5fd" />
+            </div>
+            <div className="hm-card-title">Create New Order</div>
+            <div className="hm-card-sub">Start a group cart for Instamart, Zepto, Blinkit or Amazon and let hostelmates join.</div>
+            <div style={{ marginTop: 16, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#a78bfa" }}>
+              Start Pooling <ArrowRight size={14} />
+            </div>
+          </div>
+
+          <div onClick={() => navigate("/active-orders")} className="hm-card">
+            <div className="hm-card-icon-wrap" style={{ background: "rgba(16,185,129,0.16)", border: "1px solid rgba(16,185,129,0.35)" }}>
+              <Compass size={22} color="#34d399" />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div className="hm-card-title">View Active Orders</div>
+              {liveOrders.length > 0 && (
+                <span style={{ padding: "2px 9px", borderRadius: 20, background: "rgba(16,185,129,0.2)", color: "#34d399", fontSize: 11, fontWeight: 700, marginBottom: 6 }}>
+                  {liveOrders.length} live
+                </span>
+              )}
+            </div>
+            <div className="hm-card-sub">Browse open hostel carts, request to join, or jump straight into your active group chats.</div>
+            <div style={{ marginTop: 16, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#34d399" }}>
+              Explore Orders <ArrowRight size={14} />
+            </div>
+          </div>
+        </div>
+
+        {/* Live Orders Preview or How It Works */}
+        {liveOrders.length > 0 ? (
+          <div>
+            <div className="hm-section-head">
+              <div className="hm-section-title">
+                <ShoppingBag size={17} color="#a78bfa" /> Happening Now
+              </div>
+              <button
+                onClick={() => navigate("/active-orders")}
+                style={{ background: "none", border: "none", color: "#a78bfa", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+              >
+                See all →
+              </button>
+            </div>
+            <div className="hm-mini-orders">
+              {liveOrders.slice(0, 3).map((order) => {
+                const isAdmin = String(order.admin?._id || order.admin) === String(user._id);
+                const isMember = order.participants?.some((p) => String(p.userId?._id || p.userId) === String(user._id));
+                const canChat = (isAdmin && order.isChatEnabled) || isMember;
+                return (
+                  <div key={order._id} className="hm-mini-card">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                      <span style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 16, textTransform: "capitalize" }}>
+                        {platformEmoji[order.platform?.toLowerCase()] || "🛒"} {order.platform}
+                      </span>
+                      <span style={{ fontSize: 11, color: "#34d399", background: "rgba(16,185,129,0.14)", padding: "3px 8px", borderRadius: 20 }}>
+                        {order.status}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 10 }}>
+                      Hostel {order.hostel} · Target ₹{order.targetAmount}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "#64748b", marginBottom: 12 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <Users size={13} /> {order.participants?.length || 0} joined
+                      </span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <Clock size={13} /> {getTimeLeft(order.expiresAt)}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => navigate(canChat ? `/chat/${order._id}` : "/active-orders")}
+                      style={{
+                        width: "100%", padding: "9px 12px", borderRadius: 11, border: "none", cursor: "pointer",
+                        background: canChat ? "rgba(16,185,129,0.2)" : "rgba(139,92,246,0.2)",
+                        color: canChat ? "#34d399" : "#c4b5fd", fontWeight: 600, fontSize: 12,
+                        display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                      }}
+                    >
+                      <MessageCircle size={14} /> {canChat ? "Open Chat" : "View & Join"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div style={{ background: "rgba(15,15,25,0.65)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 20, padding: 22 }}>
+            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 15, fontWeight: 700, color: "#e2e8f0", marginBottom: 14 }}>
+              How OrderMate works
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
+              {[
+                { step: "1", title: "Start or Join", desc: "Pick a platform above or join an active hostel cart." },
+                { step: "2", title: "Chat & Share", desc: "Coordinate items, screenshots, and bills in real-time chat." },
+                { step: "3", title: "Split & Save", desc: "Hit minimum cart value together and skip delivery fees." },
+              ].map((item) => (
+                <div key={item.step} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <div style={{
+                    width: 28, height: 28, borderRadius: 9, background: "rgba(139,92,246,0.18)",
+                    border: "1px solid rgba(139,92,246,0.35)", color: "#c4b5fd",
+                    display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 12, flexShrink: 0,
+                  }}>
+                    {item.step}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "#f1f5f9" }}>{item.title}</div>
+                    <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{item.desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

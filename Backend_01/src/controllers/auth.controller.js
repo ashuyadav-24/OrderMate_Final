@@ -153,17 +153,17 @@ export const completeProfile = async (req, res) => {
       }
     }
 
+    const updates = { isProfileComplete: true };
+    if (name !== undefined) updates.name = name;
+    if (gender !== undefined) updates.gender = gender;
+    if (collegeName !== undefined) updates.collegeName = collegeName;
+    if (hostelName !== undefined) updates.hostelName = hostelName;
+    if (phoneNo !== undefined) updates.phoneNo = phoneNo;
+    if (userName !== undefined) updates.userName = userName;
+
     const user = await User.findByIdAndUpdate(
       req.user._id,
-     {
-  name,
-  gender,
-  collegeName,
-  hostelName,
-  phoneNo,
-  userName,
-  isProfileComplete: true 
-},
+      updates,
       { new: true, runValidators: true }
     );
 

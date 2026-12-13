@@ -1,16 +1,28 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { API } from "../../../api/api";
 
 function CreateOrder() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const storedUser = (() => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (!raw || raw === "undefined" || raw === "null") return {};
+      const parsed = JSON.parse(raw);
+      return parsed._id ? parsed : parsed.user || {};
+    } catch {
+      return {};
+    }
+  })();
 
   const [form, setForm] = useState({
-    platform: "instamart",
+    platform: location.state?.platform || "instamart",
     targetAmount: "",
     duration: " ",
-    college: "NIT Jamshedpur",
-    hostel: "",
+    college: storedUser.collegeName || "NIT Jamshedpur",
+    hostel: storedUser.hostelName || "",
   });
 
   const handleSubmit = async () => {

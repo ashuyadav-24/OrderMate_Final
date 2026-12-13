@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { socket, ensureSocketConnected } from "../../../socket";
 import { API } from "../../../api/api";
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
+import { CHAT_THEMES, getThemeById } from "./chatThemes.js";
+import { Palette, Check, X } from "lucide-react";
 
 function ChatRoom() {
   const { orderId } = useParams();
@@ -14,6 +16,18 @@ function ChatRoom() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [showThemePicker, setShowThemePicker] = useState(false);
+  const [themeId, setThemeId] = useState(
+    () => localStorage.getItem(`ordermate_chat_theme_${orderId}`) || localStorage.getItem("ordermate_chat_theme") || "whatsapp-doodle"
+  );
+
+  const activeTheme = getThemeById(themeId);
+
+  const selectTheme = (id) => {
+    setThemeId(id);
+    localStorage.setItem(`ordermate_chat_theme_${orderId}`, id);
+    localStorage.setItem("ordermate_chat_theme", id);
+  };
 
   const bottomRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -396,7 +410,7 @@ function ChatRoom() {
         .cr-empty {
           display: flex; flex-direction: column; align-items: center;
           justify-content: center; flex: 1; gap: 10px;
-          color: #1f2937;
+          color: #94a3b8;
         }
         .cr-empty-icon { font-size: 40px; opacity: 0.5; }
         .cr-empty-text { font-size: 13px; }
@@ -497,6 +511,15 @@ function ChatRoom() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setShowThemePicker(true)}
+            className="cr-back-btn"
+            title="Change chat background"
+            style={{ color: '#c4b5fd' }}
+          >
+            <Palette size={17} />
+          </button>
           <NotificationBell />
           <button
             onClick={leaveChat}
@@ -507,8 +530,96 @@ function ChatRoom() {
         </div>
       </div>
 
+      {/* Chat Theme Picker Modal */}
+      {showThemePicker && (
+        <div
+          onClick={() => setShowThemePicker(false)}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
+            backdropFilter: 'blur(6px)', zIndex: 200,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%', maxWidth: 400, background: 'rgba(14,14,24,0.98)',
+              border: '1px solid rgba(139,92,246,0.3)', borderRadius: 22, padding: 20,
+              boxShadow: '0 24px 60px rgba(0,0,0,0.65)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div>
+                <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 16, color: '#f8fafc' }}>
+                  Chat Theme & Wallpaper
+                </div>
+                <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                  Pick a vibe for this chatroom
+                </div>
+              </div>
+              <button
+                onClick={() => setShowThemePicker(false)}
+                style={{
+                  width: 30, height: 30, borderRadius: 9, border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'rgba(255,255,255,0.04)', color: '#94a3b8',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+              {CHAT_THEMES.map((t) => {
+                const isSelected = t.id === activeTheme.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => selectTheme(t.id)}
+                    style={{
+                      padding: 10, borderRadius: 14, cursor: 'pointer', textAlign: 'left',
+                      background: isSelected ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.03)',
+                      border: isSelected ? '1.5px solid #a78bfa' : '1px solid rgba(255,255,255,0.08)',
+                      display: 'flex', alignItems: 'center', gap: 10,
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 34, height: 34, borderRadius: 10, background: t.preview,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: 15, flexShrink: 0, position: 'relative',
+                      }}
+                    >
+                      {t.emoji}
+                      {isSelected && (
+                        <span style={{
+                          position: 'absolute', bottom: -4, right: -4, width: 16, height: 16,
+                          borderRadius: '50%', background: '#8b5cf6', color: '#fff',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                          <Check size={10} />
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: '#e2e8f0' }}>{t.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Messages */}
-      <div className="cr-messages">
+      <div
+        className="cr-messages"
+        style={{
+          backgroundColor: activeTheme.bgColor,
+          backgroundImage: activeTheme.bgImage,
+          backgroundSize: activeTheme.bgSize,
+          transition: 'background-color 0.3s ease',
+        }}
+      >
         {messages.length === 0 && (
           <div className="cr-empty">
             <div className="cr-empty-icon">💬</div>
@@ -543,7 +654,10 @@ function ChatRoom() {
                     <span className="cr-sender-name">@{m.userName}</span>
                   </div>
                 )}
-                <div className={`cr-bubble ${isMine ? 'mine' : 'theirs'}`}>
+                <div
+                  className={`cr-bubble ${isMine ? 'mine' : 'theirs'}`}
+                  style={isMine ? { background: activeTheme.bubbleMine } : undefined}
+                >
                   {m.type === "image" && m.fileUrl && (
                     <a href={resolveFileUrl(m.fileUrl)} target="_blank" rel="noopener noreferrer">
                       <img
