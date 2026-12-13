@@ -62,7 +62,7 @@ function BottomNav({ onOpenProfile }) {
                 background: "transparent",
                 color: active ? palette.accentText : palette.textMuted,
                 cursor: "pointer",
-                fontFamily: "'DM Sans', sans-serif",
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
                 fontSize: 11,
                 fontWeight: active ? 600 : 500,
               }}

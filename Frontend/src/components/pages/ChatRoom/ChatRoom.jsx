@@ -331,14 +331,14 @@ function ChatRoom() {
 
   if (checkingAccess) {
     return (
-      <div style={{ height: '100dvh', background: palette.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: palette.textMuted, fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+      <div style={{ height: '100dvh', background: palette.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: palette.textMuted, fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
         Verifying chat access...
       </div>
     );
   }
 
   return (
-    <div style={{ height: '100dvh', background: palette.bg, display: 'flex', justifyContent: 'center', fontFamily: "'DM Sans', sans-serif", overflow: 'hidden' }}>
+    <div style={{ height: '100dvh', background: palette.bg, display: 'flex', justifyContent: 'center', fontFamily: "'Plus Jakarta Sans', sans-serif", overflow: 'hidden' }}>
       <div style={{ width: '100%', maxWidth: 480, height: '100dvh', display: 'flex', flexDirection: 'column', position: 'relative', borderLeft: `1px solid ${palette.border}`, borderRight: `1px solid ${palette.border}`, overflow: 'hidden' }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
@@ -390,7 +390,7 @@ function ChatRoom() {
 
         .cr-leave-btn {
           padding: 7px 14px; border-radius: 10px; border: none; cursor: pointer;
-          font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600;
+          font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; font-weight: 600;
           transition: all 0.2s ease;
         }
         .cr-leave-admin {
@@ -479,7 +479,7 @@ function ChatRoom() {
           border: 1px solid ${palette.border};
           border-radius: 14px; padding: 11px 14px;
           color: ${palette.text}; font-size: 14px;
-          font-family: 'DM Sans', sans-serif;
+          font-family: 'Plus Jakarta Sans', sans-serif;
           outline: none; transition: all 0.2s ease;
           resize: none;
         }

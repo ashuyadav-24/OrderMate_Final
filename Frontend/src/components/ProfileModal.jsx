@@ -78,7 +78,7 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast, onLogout 
         display: "flex",
         alignItems: "flex-end",
         justifyContent: "center",
-        fontFamily: "'DM Sans', sans-serif",
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
       }}
     >
       <div

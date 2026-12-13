@@ -174,7 +174,7 @@ function ActiveOrders() {
         minHeight: "100dvh",
         background: palette.bg,
         color: palette.text,
-        fontFamily: "'DM Sans', sans-serif",
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
         paddingBottom: 92,
       }}
     >
@@ -214,7 +214,7 @@ function ActiveOrders() {
         {/* Minimal Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.4px", color: palette.text }}>
+            <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 22, fontWeight: 800, letterSpacing: "-0.4px", color: palette.text }}>
               Active Orders
             </div>
             <div style={{ fontSize: 12, color: palette.textMuted, marginTop: 1 }}>

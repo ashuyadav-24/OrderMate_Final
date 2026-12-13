@@ -3,35 +3,39 @@ import { createContext, useContext, useEffect, useState } from "react";
 const ThemeContext = createContext(null);
 
 const LIGHT_PALETTE = {
-  bg: "#F6F6F4",
-  surface: "#FFFFFF",
-  surfaceMuted: "#EFEFEA",
-  border: "#E5E4DF",
-  text: "#18181B",
-  textMuted: "#71717A",
-  accent: "#0F766E",
-  accentSoft: "rgba(15, 118, 110, 0.10)",
-  accentText: "#0F766E",
-  navBg: "rgba(255, 255, 255, 0.94)",
+  bg: "#FAF6F0",          // Warm chai-parchment
+  surface: "#FFFDF9",     // Soft ivory card
+  surfaceMuted: "#F1EAE0",// Warm sand pill
+  border: "#E6DDD0",      // Gentle warm border
+  text: "#1E1916",        // Deep espresso
+  textMuted: "#786B5E",   // Warm cocoa
+  accent: "#D95D39",      // Cozy terracotta / chai sunset
+  accentSoft: "rgba(217, 93, 57, 0.11)",
+  accentText: "#C24A28",
+  amber: "#D97706",
+  amberSoft: "rgba(217, 119, 6, 0.12)",
+  navBg: "rgba(255, 253, 249, 0.94)",
   danger: "#DC2626",
   dangerSoft: "rgba(220, 38, 38, 0.09)",
-  shadow: "0 2px 12px rgba(24, 24, 27, 0.05)",
+  shadow: "0 4px 18px rgba(30, 25, 22, 0.05)",
 };
 
 const DARK_PALETTE = {
-  bg: "#111315",
-  surface: "#191C20",
-  surfaceMuted: "#22262C",
-  border: "#2A2F36",
-  text: "#F4F4F5",
-  textMuted: "#9CA3AF",
-  accent: "#14B8A6",
-  accentSoft: "rgba(20, 184, 166, 0.14)",
-  accentText: "#5EEAD4",
-  navBg: "rgba(25, 28, 32, 0.94)",
+  bg: "#131116",          // Cozy midnight hostel plum-charcoal
+  surface: "#1C1821",     // Warm elevated card
+  surfaceMuted: "#27212E",// Soft plum-mocha
+  border: "#322B3B",      // Subtle warm border
+  text: "#F7F3EE",        // Warm cream
+  textMuted: "#A89BB3",   // Soft lavender-taupe
+  accent: "#F07148",      // Warm fairy-light coral
+  accentSoft: "rgba(240, 113, 72, 0.16)",
+  accentText: "#FF9776",
+  amber: "#FBBF24",
+  amberSoft: "rgba(251, 191, 36, 0.14)",
+  navBg: "rgba(28, 24, 33, 0.94)",
   danger: "#F87171",
-  dangerSoft: "rgba(248, 113, 113, 0.12)",
-  shadow: "0 4px 16px rgba(0, 0, 0, 0.28)",
+  dangerSoft: "rgba(248, 113, 113, 0.13)",
+  shadow: "0 6px 22px rgba(0, 0, 0, 0.32)",
 };
 
 export function ThemeProvider({ children }) {

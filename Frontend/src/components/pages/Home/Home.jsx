@@ -164,13 +164,10 @@ function Home() {
         minHeight: "100dvh",
         background: palette.bg,
         color: palette.text,
-        fontFamily: "'DM Sans', sans-serif",
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
         paddingBottom: 92,
       }}
     >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
-      `}</style>
 
       {toast && (
         <div
@@ -208,9 +205,12 @@ function Home() {
       <div style={{ maxWidth: 480, margin: "0 auto", padding: "18px 18px 20px" }}>
         {/* Minimal Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
-          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.3px", color: palette.text }}>
-            OrderMate
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: 18 }}>🍜</span>
+            <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: 20, fontWeight: 800, letterSpacing: "-0.4px", color: palette.text }}>
+              OrderMate
+            </span>
+          </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <ThemeToggle />
@@ -323,12 +323,12 @@ function Home() {
             boxShadow: palette.shadow,
           }}
         >
-          <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.4px", color: palette.text }}>
+          <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px", color: palette.text }}>
             Hey, {user.name?.split(" ")[0] || "there"} 👋
           </div>
           <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 4 }}>
-            {user.hostelName ? `${user.hostelName} · ` : ""}
-            {user.collegeName || "Campus Group Ordering"}
+            {user.hostelName ? `🏠 ${user.hostelName} · ` : ""}
+            {user.collegeName || "Late-night snack or chai run"}
           </div>
 
           <div
