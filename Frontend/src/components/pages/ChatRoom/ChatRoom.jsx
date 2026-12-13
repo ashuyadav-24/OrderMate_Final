@@ -16,6 +16,7 @@ function ChatRoom() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(true);
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [themeId, setThemeId] = useState(
     () => localStorage.getItem(`ordermate_chat_theme_${orderId}`) || localStorage.getItem("ordermate_chat_theme") || "whatsapp-doodle"
@@ -89,9 +90,25 @@ function ChatRoom() {
   const fetchOrder = async () => {
     try {
       const res = await API.get(`/orders/${orderId}`);
-      setOrder(res.data);
+      const ord = res.data;
+      const isOrderAdmin = String(ord?.admin?._id || ord?.admin) === String(user._id);
+      const isOrderMember = ord?.participants?.some(
+        (p) => String(p.userId?._id || p.userId) === String(user._id)
+      );
+
+      if (!ord || ord.status === "closed" || ord.isChatEnabled === false || (!isOrderAdmin && !isOrderMember)) {
+        setMessages([]);
+        setOrder(null);
+        navigate("/active-orders", { replace: true });
+        return;
+      }
+
+      setOrder(ord);
+      setCheckingAccess(false);
     } catch (err) {
       console.log(err);
+      setMessages([]);
+      navigate("/active-orders", { replace: true });
     }
   };
 
@@ -100,6 +117,11 @@ function ChatRoom() {
       const res = await API.get(`/chat/${orderId}`);
       setMessages(res.data.map(mapMessage));
     } catch (err) {
+      if (err.response?.status === 403 || err.response?.status === 404) {
+        setMessages([]);
+        navigate("/active-orders", { replace: true });
+        return;
+      }
       console.log(err);
     }
   };
@@ -131,7 +153,11 @@ function ChatRoom() {
     };
 
     const handleRefreshOrder = () => fetchOrder();
-    const handleChatEnded = () => navigate("/active-orders");
+    const handleChatEnded = () => {
+      setMessages([]);
+      setOrder(null);
+      navigate("/active-orders", { replace: true });
+    };
 
     socket.on("connect", joinAndSync);
     socket.on("newMessage", handleNewMessage);
@@ -140,7 +166,15 @@ function ChatRoom() {
     socket.on("memberJoined", handleRefreshOrder);
     socket.on("chatEnded", handleChatEnded);
 
-    return () => {
+    if (checkingAccess) {
+    return (
+      <div style={{ height: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+        Verifying chat access...
+      </div>
+    );
+  }
+
+  return () => {
       socket.emit("leaveOrderRoom", orderId);
       socket.off("connect", joinAndSync);
       socket.off("newMessage", handleNewMessage);
@@ -156,7 +190,15 @@ function ChatRoom() {
   }, [messages]);
 
   useEffect(() => {
-    return () => {
+    if (checkingAccess) {
+    return (
+      <div style={{ height: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+        Verifying chat access...
+      </div>
+    );
+  }
+
+  return () => {
       if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
     };
   }, [filePreviewUrl]);
@@ -255,7 +297,9 @@ function ChatRoom() {
   const leaveChat = async () => {
     try {
       await API.post(`/orders/leave/${orderId}`);
-      navigate("/active-orders");
+      setMessages([]);
+      setOrder(null);
+      navigate("/active-orders", { replace: true });
     } catch (err) {
       console.log(err);
     }
@@ -282,6 +326,14 @@ function ChatRoom() {
     for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
     return colors[Math.abs(hash) % colors.length];
   };
+
+  if (checkingAccess) {
+    return (
+      <div style={{ height: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+        Verifying chat access...
+      </div>
+    );
+  }
 
   return (
     <div style={{ height: '100vh', background: '#080810', display: 'flex', flexDirection: 'column', fontFamily: "'DM Sans', sans-serif", overflow: 'hidden' }}>
@@ -571,7 +623,15 @@ function ChatRoom() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
               {CHAT_THEMES.map((t) => {
                 const isSelected = t.id === activeTheme.id;
-                return (
+                if (checkingAccess) {
+    return (
+      <div style={{ height: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+        Verifying chat access...
+      </div>
+    );
+  }
+
+  return (
                   <button
                     key={t.id}
                     type="button"
@@ -629,7 +689,15 @@ function ChatRoom() {
 
         {messages.map((m, i) => {
           if (m.system) {
-            return (
+            if (checkingAccess) {
+    return (
+      <div style={{ height: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+        Verifying chat access...
+      </div>
+    );
+  }
+
+  return (
               <div key={m._id || i} className="cr-system">
                 <span className="cr-system-pill">{m.text}</span>
               </div>
@@ -640,7 +708,15 @@ function ChatRoom() {
           const isMine = currentUserName && messageUserName && currentUserName === messageUserName;
           const avatarColor = getUserColor(m.userName || "");
 
-          return (
+          if (checkingAccess) {
+    return (
+      <div style={{ height: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+        Verifying chat access...
+      </div>
+    );
+  }
+
+  return (
             <div key={m._id || i} className={`cr-bubble-row ${isMine ? 'mine' : 'theirs'}`}>
               <div className={`cr-msg-wrap ${isMine ? 'mine' : 'theirs'}`}>
                 {!isMine && (

@@ -17,6 +17,10 @@ export const getMessages = async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
+    if (order.status === "closed" || !order.isChatEnabled) {
+      return res.status(403).json({ message: "This chat has ended", chatEnded: true });
+    }
+
     // Only admin or participants can read messages
     const isAdmin = order.admin.toString() === req.user._id.toString();
     const isMember = order.participants.some(

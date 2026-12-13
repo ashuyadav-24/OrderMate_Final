@@ -72,6 +72,12 @@ const socketHandler = (io) => {
           return;
         }
 
+        if (order.status === "closed" || !order.isChatEnabled) {
+          socket.emit("chatEnded", { message: "This chat has ended." });
+          cb?.({ ok: false, message: "Chat has ended" });
+          return;
+        }
+
         // ✅ Allow admin OR any participant to join the room
         const isAdmin = order.admin.toString() === socket.userId;
         const isMember = order.participants.some(

@@ -1,4 +1,5 @@
 import Order from "../models/order.models.js";
+import Message from "../models/messege.js";
 
 // ─────────────────────────────────────────────
 // 🆕 CREATE ORDER
@@ -133,11 +134,15 @@ export const leaveOrder = async (req, res) => {
 
     // Admin leave = end chat
     if (isAdmin) {
+      await Message.deleteMany({ orderId });
+
       order.status = "closed";
       order.isChatEnabled = false;
       await order.save();
 
-      global.io.to(orderId).emit("chatEnded");
+      global.io.to(orderId).emit("chatEnded", {
+        message: "Admin has closed this order. Chat ended.",
+      });
 
       return res.json({
         message: "Chat ended successfully",
