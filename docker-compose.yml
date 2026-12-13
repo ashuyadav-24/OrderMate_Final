@@ -1,0 +1,29 @@
+services:
+  backend:
+    build: ./Backend_01
+    ports:
+      - "8002:8002"
+    env_file:
+      - ./Backend_01/.env
+    environment:
+      - NODE_ENV=production
+      - PORT=8002
+    volumes:
+      - uploads_data:/app/uploads
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./Frontend
+      args:
+        VITE_API_URL: http://localhost:8002/api
+        VITE_SOCKET_URL: http://localhost:8002
+        VITE_VAPID_PUBLIC_KEY: ""
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  uploads_data:

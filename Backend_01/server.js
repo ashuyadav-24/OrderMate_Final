@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import path from "path";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import connectDB from "./src/connection/db.js";
@@ -25,6 +26,7 @@ const allowedOrigins = [
   "https://ordermate.co.in",
   "https://www.ordermate.co.in",
   /https:\/\/order-mate-final.*\.vercel\.app/,
+   /http:\/\/localhost:\d+/,
 ];
 
 const io = new Server(httpServer, {
@@ -65,6 +67,7 @@ app.use(
 );
 
 app.use(express.json());
+app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 // ── Database ──────────────────────────────────
 connectDB();

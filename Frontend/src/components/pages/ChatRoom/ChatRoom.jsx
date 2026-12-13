@@ -1,6 +1,6 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { socket } from "../../../socket";
+import { socket, ensureSocketConnected } from "../../../socket";
 import { API } from "../../../api/api";
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
 
@@ -11,8 +11,49 @@ function ChatRoom() {
   const [msg, setMsg] = useState("");
   const [messages, setMessages] = useState([]);
   const [order, setOrder] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
   const bottomRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const backendOrigin = (API.defaults.baseURL || "").replace(/\/api\/?$/, "");
+
+  const resolveFileUrl = (fileUrl = "") => {
+    if (!fileUrl) return "";
+    if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) return fileUrl;
+    return `${backendOrigin}${fileUrl}`;
+  };
+
+  const formatFileSize = (bytes = 0) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const mapMessage = (m) => ({
+    _id: m._id,
+    text: m.text || "",
+    type: m.type || "text",
+    fileUrl: m.fileUrl || "",
+    fileName: m.fileName || "",
+    fileType: m.fileType || "",
+    fileSize: m.fileSize || 0,
+    senderId: m.sender?._id || m.senderId,
+    userName: m.sender?.userName || m.userName || m.sender?.name || "User",
+    createdAt: m.createdAt,
+  });
+
+  const appendUniqueMessage = (incoming) => {
+    const mapped = mapMessage(incoming);
+    setMessages((prev) => {
+      if (mapped._id && prev.some((m) => String(m._id) === String(mapped._id))) {
+        return prev;
+      }
+      return [...prev, mapped];
+    });
+  };
 
   const getUser = () => {
     try {
@@ -43,55 +84,56 @@ function ChatRoom() {
   const loadMessages = async () => {
     try {
       const res = await API.get(`/chat/${orderId}`);
-      setMessages(
-        res.data.map((m) => ({
-          _id: m._id,
-          text: m.text,
-          senderId: m.sender?._id,
-          userName: m.sender?.userName,
-          createdAt: m.createdAt,
-        }))
-      );
+      setMessages(res.data.map(mapMessage));
     } catch (err) {
       console.log(err);
     }
   };
 
   useEffect(() => {
+    ensureSocketConnected();
     fetchOrder();
     loadMessages();
-    socket.emit("joinOrderRoom", orderId);
 
-    socket.on("newMessage", (data) => {
+    const joinAndSync = () => {
+      socket.emit("joinOrderRoom", orderId);
+      loadMessages();
+    };
+
+    if (socket.connected) {
+      socket.emit("joinOrderRoom", orderId);
+    }
+
+    const handleNewMessage = (data) => {
+      appendUniqueMessage(data);
+    };
+
+    const handleMemberLeft = ({ userName, name }) => {
       setMessages((prev) => [
         ...prev,
-        {
-          _id: data._id || Date.now(),
-          text: data.text,
-          senderId: data.sender?._id || data.senderId,
-          userName: data.sender?.userName || data.userName || data.sender?.name || "User",
-        },
-      ]);
-    });
-
-    socket.on("memberLeft", ({ userName, name }) => {
-      setMessages((prev) => [
-        ...prev,
-        { _id: Date.now(), system: true, text: `@${userName || name} left the chat` },
+        { _id: `sys-${Date.now()}`, system: true, text: `@${userName || name} left the chat` },
       ]);
       fetchOrder();
-    });
+    };
 
-    socket.on("requestAccepted", () => fetchOrder());
-    socket.on("memberJoined", () => fetchOrder());
-    socket.on("chatEnded", () => navigate("/active-orders"));
+    const handleRefreshOrder = () => fetchOrder();
+    const handleChatEnded = () => navigate("/active-orders");
+
+    socket.on("connect", joinAndSync);
+    socket.on("newMessage", handleNewMessage);
+    socket.on("memberLeft", handleMemberLeft);
+    socket.on("requestAccepted", handleRefreshOrder);
+    socket.on("memberJoined", handleRefreshOrder);
+    socket.on("chatEnded", handleChatEnded);
 
     return () => {
-      socket.off("newMessage");
-      socket.off("memberLeft");
-      socket.off("requestAccepted");
-      socket.off("memberJoined");
-      socket.off("chatEnded");
+      socket.emit("leaveOrderRoom", orderId);
+      socket.off("connect", joinAndSync);
+      socket.off("newMessage", handleNewMessage);
+      socket.off("memberLeft", handleMemberLeft);
+      socket.off("requestAccepted", handleRefreshOrder);
+      socket.off("memberJoined", handleRefreshOrder);
+      socket.off("chatEnded", handleChatEnded);
     };
   }, [orderId]);
 
@@ -99,15 +141,101 @@ function ChatRoom() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const sendMessage = () => {
+  useEffect(() => {
+    return () => {
+      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    };
+  }, [filePreviewUrl]);
 
-    console.log("📤 Sending message:", {
-    orderId,
-    text: msg.trim()
-  });
-    if (!msg.trim()) return;
-    socket.emit("sendMessage", { orderId, text: msg.trim() });
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      alert("File size must be 10 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+    if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    setSelectedFile(file);
+    setFilePreviewUrl(file.type.startsWith("image/") ? URL.createObjectURL(file) : "");
+  };
+
+  const clearSelectedFile = () => {
+    if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    setSelectedFile(null);
+    setFilePreviewUrl("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const sendViaRest = async (textToSend, fileToSend) => {
+    const formData = new FormData();
+    if (textToSend) formData.append("text", textToSend);
+    if (fileToSend) formData.append("file", fileToSend);
+    const res = await API.post(`/chat/${orderId}/upload`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    appendUniqueMessage(res.data);
+  };
+
+  const sendMessage = async () => {
+    if (isSending) return;
+    const trimmed = msg.trim();
+    if (!trimmed && !selectedFile) return;
+
+    if (selectedFile) {
+      setIsSending(true);
+      try {
+        await sendViaRest(trimmed, selectedFile);
+        setMsg("");
+        clearSelectedFile();
+      } catch (err) {
+        console.error("File upload failed:", err);
+        alert("Failed to send file. Please try again.");
+      } finally {
+        setIsSending(false);
+      }
+      return;
+    }
+
+    ensureSocketConnected();
     setMsg("");
+
+    if (!socket.connected) {
+      try {
+        await sendViaRest(trimmed, null);
+      } catch (err) {
+        console.error("Message send failed:", err);
+        setMsg(trimmed);
+      }
+      return;
+    }
+
+    let settled = false;
+    const fallbackTimer = setTimeout(async () => {
+      if (settled) return;
+      settled = true;
+      try {
+        await sendViaRest(trimmed, null);
+      } catch (err) {
+        console.error("Fallback send failed:", err);
+      }
+    }, 2500);
+
+    socket.emit("sendMessage", { orderId, text: trimmed }, async (ack) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallbackTimer);
+      if (ack?.ok && ack?.message) {
+        appendUniqueMessage(ack.message);
+      } else {
+        try {
+          await sendViaRest(trimmed, null);
+        } catch (err) {
+          console.error("Retry send failed:", err);
+          setMsg(trimmed);
+        }
+      }
+    });
   };
 
   const leaveChat = async () => {
@@ -317,6 +445,40 @@ function ChatRoom() {
         .cr-send-btn:hover::before { opacity: 1; }
         .cr-send-btn:active { transform: scale(0.94); }
         .cr-send-btn span { position: relative; z-index: 1; }
+        .cr-send-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .cr-attach-btn {
+          width: 44px; height: 46px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08);
+          background: rgba(255,255,255,0.05); color: #94a3b8; font-size: 18px;
+          cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+          transition: all 0.2s ease;
+        }
+        .cr-attach-btn:hover { background: rgba(255,255,255,0.1); color: #e2e8f0; }
+
+        .cr-file-preview {
+          padding: 8px 16px; background: rgba(15,15,28,0.95);
+          border-top: 1px solid rgba(255,255,255,0.06);
+          display: flex; align-items: center; justify-content: space-between; gap: 10px;
+          position: relative; z-index: 50;
+        }
+        .cr-file-preview-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .cr-file-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
+        .cr-file-name { color: #e2e8f0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+        .cr-file-size { color: #64748b; font-size: 11px; }
+        .cr-file-clear {
+          background: rgba(255,255,255,0.08); border: none; color: #94a3b8;
+          width: 26px; height: 26px; border-radius: 8px; cursor: pointer; font-size: 12px;
+        }
+        .cr-msg-image {
+          max-width: 240px; max-height: 240px; border-radius: 10px;
+          display: block; object-fit: cover; cursor: pointer;
+        }
+        .cr-msg-file {
+          display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+          border-radius: 10px; background: rgba(0,0,0,0.22);
+          color: inherit; text-decoration: none;
+        }
+        .cr-msg-file:hover { background: rgba(0,0,0,0.34); }
       `}</style>
 
       <div className="cr-grid" />
@@ -382,7 +544,35 @@ function ChatRoom() {
                   </div>
                 )}
                 <div className={`cr-bubble ${isMine ? 'mine' : 'theirs'}`}>
-                  {m.text}
+                  {m.type === "image" && m.fileUrl && (
+                    <a href={resolveFileUrl(m.fileUrl)} target="_blank" rel="noopener noreferrer">
+                      <img
+                        src={resolveFileUrl(m.fileUrl)}
+                        alt={m.fileName || "Shared image"}
+                        className="cr-msg-image"
+                      />
+                    </a>
+                  )}
+                  {m.type === "file" && m.fileUrl && (
+                    <a
+                      href={resolveFileUrl(m.fileUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={m.fileName || true}
+                      className="cr-msg-file"
+                    >
+                      <span style={{ fontSize: 20 }}>📄</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="cr-file-name">{m.fileName || "Attachment"}</div>
+                        <div className="cr-file-size" style={{ color: isMine ? "rgba(255,255,255,0.75)" : "#94a3b8" }}>
+                          {formatFileSize(m.fileSize)} · Download
+                        </div>
+                      </div>
+                    </a>
+                  )}
+                  {m.text && (
+                    <div style={{ marginTop: m.fileUrl ? 6 : 0 }}>{m.text}</div>
+                  )}
                 </div>
               </div>
             </div>
@@ -392,17 +582,50 @@ function ChatRoom() {
         <div ref={bottomRef} />
       </div>
 
+      {/* Selected file preview */}
+      {selectedFile && (
+        <div className="cr-file-preview">
+          <div className="cr-file-preview-info">
+            {filePreviewUrl ? (
+              <img src={filePreviewUrl} alt="Preview" className="cr-file-thumb" />
+            ) : (
+              <span style={{ fontSize: 22 }}>📄</span>
+            )}
+            <div style={{ minWidth: 0 }}>
+              <div className="cr-file-name">{selectedFile.name}</div>
+              <div className="cr-file-size">{formatFileSize(selectedFile.size)}</div>
+            </div>
+          </div>
+          <button onClick={clearSelectedFile} className="cr-file-clear" title="Remove file">✕</button>
+        </div>
+      )}
+
       {/* Input */}
       <div className="cr-input-bar">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.pdf,.doc,.docx,.txt,.zip,.csv,.xlsx"
+          onChange={handleFileChange}
+          style={{ display: "none" }}
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="cr-attach-btn"
+          title="Attach image or file"
+        >
+          📎
+        </button>
         <input
           value={msg}
           onChange={(e) => setMsg(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-          placeholder="Type a message..."
+          placeholder={selectedFile ? "Add a caption (optional)..." : "Type a message..."}
           className="cr-text-input"
         />
-        <button onClick={sendMessage} className="cr-send-btn">
-          <span>↑</span>
+        <button onClick={sendMessage} disabled={isSending} className="cr-send-btn">
+          <span>{isSending ? "…" : "↑"}</span>
         </button>
       </div>
     </div>

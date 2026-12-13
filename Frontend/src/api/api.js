@@ -1,7 +1,7 @@
 import axios from "axios";
 
 export const API = axios.create({
-  baseURL: "https://ordermate-final-3.onrender.com/api",
+    baseURL: import.meta.env.VITE_API_URL || "https://ordermate-final-3.onrender.com/api",
   withCredentials: true,
   timeout: 60000,
 });

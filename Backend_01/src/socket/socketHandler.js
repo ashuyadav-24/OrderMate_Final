@@ -58,11 +58,19 @@ const socketHandler = (io) => {
     // When user opens ChatRoom page
     // Admin is also allowed — they created the order and manage the chat
     // ─────────────────────────────────────────
-    socket.on("joinOrderRoom", async (orderId) => {
+    socket.on("joinOrderRoom", async (orderId, cb) => {
       try {
+        if (!orderId) {
+          cb?.({ ok: false, message: "Missing orderId" });
+          return;
+        }
+
         const order = await Order.findById(orderId);
 
-        if (!order) return;
+        if (!order) {
+          cb?.({ ok: false, message: "Order not found" });
+          return;
+        }
 
         // ✅ Allow admin OR any participant to join the room
         const isAdmin = order.admin.toString() === socket.userId;
@@ -72,14 +80,17 @@ const socketHandler = (io) => {
 
         if (!isAdmin && !isMember) {
           socket.emit("error", { message: "Not a participant" });
+          cb?.({ ok: false, message: "Not a participant" });
           return;
         }
 
         socket.join(orderId); // join the room named by orderId
         console.log(`💬 User ${socket.userId} joined room ${orderId}`);
+        cb?.({ ok: true });
 
       } catch (err) {
         console.error("joinOrderRoom error:", err);
+        cb?.({ ok: false, message: "Failed to join room" });
       }
     });
 
@@ -88,14 +99,18 @@ const socketHandler = (io) => {
     // Saves message to DB + broadcasts to room
     // Admin OR participant can send messages
     // ─────────────────────────────────────────
-    socket.on("sendMessage", async ({ orderId, text }) => {
+    socket.on("sendMessage", async ({ orderId, text }, cb) => {
       try {
-        if (!text?.trim()) return;
+        if (!orderId || !text?.trim()) {
+          cb?.({ ok: false, message: "Message cannot be empty" });
+          return;
+        }
 
         const order = await Order.findById(orderId);
 
         if (!order || !order.isChatEnabled) {
           socket.emit("error", { message: "Chat is not active for this order" });
+          cb?.({ ok: false, message: "Chat is not active for this order" });
           return;
         }
 
@@ -107,7 +122,13 @@ const socketHandler = (io) => {
 
         if (!isAdmin && !isMember) {
           socket.emit("error", { message: "Not a participant" });
+          cb?.({ ok: false, message: "Not a participant" });
           return;
+        }
+
+        // Ensure sender is in the room even if joinOrderRoom raced
+        if (!socket.rooms.has(orderId)) {
+          socket.join(orderId);
         }
 
         // 💾 Save to DB so history is preserved on refresh
@@ -121,10 +142,14 @@ const socketHandler = (io) => {
         // Populate sender info before broadcasting
         await message.populate("sender", "name userName");
 
-        // 📡 Broadcast to everyone in the room (including sender)
-        io.to(orderId).emit("newMessage", {
+        const payload = {
           _id: message._id,
           text: message.text,
+          type: message.type,
+          fileUrl: message.fileUrl,
+          fileName: message.fileName,
+          fileType: message.fileType,
+          fileSize: message.fileSize,
           senderId: message.sender._id,
           sender: {
             _id: message.sender._id,
@@ -132,10 +157,15 @@ const socketHandler = (io) => {
             userName: message.sender.userName,
           },
           createdAt: message.createdAt,
-        });
+        };
+
+        // 📡 Broadcast to everyone in the room (including sender)
+        io.to(orderId).emit("newMessage", payload);
+        cb?.({ ok: true, message: payload });
 
       } catch (err) {
         console.error("sendMessage error:", err);
+        cb?.({ ok: false, message: "Failed to send message" });
       }
     });
 

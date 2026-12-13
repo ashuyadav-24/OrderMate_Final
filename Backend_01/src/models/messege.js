@@ -16,18 +16,36 @@ const messageSchema = new mongoose.Schema({
     required: true,
   },
 
-  // 💬 Message text
+  // 💬 Message text (optional when sending image/file)
   text: {
     type: String,
-    required: true,
+    default: "",
     trim: true,
   },
 
   // 🧠 Type of message
   type: {
     type: String,
-    enum: ["text", "system"],
+    enum: ["text", "image", "file", "system"],
     default: "text",
+  },
+
+  // 📎 Attachment metadata (for image/file messages)
+  fileUrl: {
+    type: String,
+    default: "",
+  },
+  fileName: {
+    type: String,
+    default: "",
+  },
+  fileType: {
+    type: String,
+    default: "",
+  },
+  fileSize: {
+    type: Number,
+    default: 0,
   },
 
   // 👀 Seen by users (optional but 🔥)
