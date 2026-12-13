@@ -5,6 +5,7 @@ import { API } from "../../../api/api";
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
 import { CHAT_THEMES, getThemeById } from "./chatThemes.js";
 import { Palette, Check, X } from "lucide-react";
+import { useTheme } from "../../../context/ThemeContext.jsx";
 
 function ChatRoom() {
   const { orderId } = useParams();
@@ -22,7 +23,8 @@ function ChatRoom() {
     () => localStorage.getItem(`ordermate_chat_theme_${orderId}`) || localStorage.getItem("ordermate_chat_theme") || "whatsapp-doodle"
   );
 
-  const activeTheme = getThemeById(themeId);
+  const { isDark, palette } = useTheme();
+  const activeTheme = getThemeById(themeId, isDark);
 
   const selectTheme = (id) => {
     setThemeId(id);
@@ -329,14 +331,15 @@ function ChatRoom() {
 
   if (checkingAccess) {
     return (
-      <div style={{ height: '100vh', background: '#080810', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
+      <div style={{ height: '100dvh', background: palette.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: palette.textMuted, fontFamily: "'DM Sans', sans-serif", fontSize: 14 }}>
         Verifying chat access...
       </div>
     );
   }
 
   return (
-    <div style={{ height: '100vh', background: '#080810', display: 'flex', flexDirection: 'column', fontFamily: "'DM Sans', sans-serif", overflow: 'hidden' }}>
+    <div style={{ height: '100dvh', background: palette.bg, display: 'flex', justifyContent: 'center', fontFamily: "'DM Sans', sans-serif", overflow: 'hidden' }}>
+      <div style={{ width: '100%', maxWidth: 480, height: '100dvh', display: 'flex', flexDirection: 'column', position: 'relative', borderLeft: `1px solid ${palette.border}`, borderRight: `1px solid ${palette.border}`, overflow: 'hidden' }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
 
@@ -357,39 +360,33 @@ function ChatRoom() {
         /* Header */
         .cr-header {
           position: sticky; top: 0; z-index: 50;
-          background: rgba(8,8,16,0.92);
-          border-bottom: 1px solid rgba(255,255,255,0.06);
-          backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-          padding: 12px 16px;
+          background: ${palette.surface};
+          border-bottom: 1px solid ${palette.border};
+          padding: 12px 14px;
           display: flex; align-items: center; justify-content: space-between;
-        }
-        .cr-header::after {
-          content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(139,92,246,0.3), transparent);
         }
 
         .cr-back-btn {
           width: 36px; height: 36px; border-radius: 10px; border: none; cursor: pointer;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.08);
-          color: #94a3b8; font-size: 16px;
+          background: ${palette.surfaceMuted};
+          border: 1px solid ${palette.border};
+          color: ${palette.text}; font-size: 16px;
           display: flex; align-items: center; justify-content: center;
           transition: all 0.2s ease;
         }
-        .cr-back-btn:hover { background: rgba(255,255,255,0.08); color: #e2e8f0; }
 
         .cr-avatar {
           width: 38px; height: 38px; border-radius: 12px;
           display: flex; align-items: center; justify-content: center;
           font-size: 18px; flex-shrink: 0;
-          background: rgba(124,58,237,0.2);
-          border: 1px solid rgba(139,92,246,0.3);
+          background: ${palette.accentSoft};
+          border: 1px solid ${palette.border};
         }
         .cr-room-name {
-          font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700;
-          color: #f1f5f9; text-transform: capitalize; letter-spacing: -0.2px;
+          font-size: 15px; font-weight: 700;
+          color: ${palette.text}; text-transform: capitalize;
         }
-        .cr-room-meta { font-size: 11px; color: #4b5563; margin-top: 1px; }
+        .cr-room-meta { font-size: 11px; color: ${palette.textMuted}; margin-top: 1px; }
 
         .cr-leave-btn {
           padding: 7px 14px; border-radius: 10px; border: none; cursor: pointer;
@@ -453,9 +450,9 @@ function ChatRoom() {
           border-bottom-right-radius: 4px;
         }
         .cr-bubble.theirs {
-          background: rgba(255,255,255,0.06);
-          border: 1px solid rgba(255,255,255,0.08);
-          color: #e2e8f0;
+          background: ${activeTheme.isLightWallpaper ? '#FFFFFF' : 'rgba(255,255,255,0.09)'};
+          border: 1px solid ${activeTheme.isLightWallpaper ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.1)'};
+          color: ${activeTheme.isLightWallpaper ? '#18181B' : '#f1f5f9'};
           border-bottom-left-radius: 4px;
         }
 
@@ -469,57 +466,39 @@ function ChatRoom() {
 
         /* Input bar */
         .cr-input-bar {
-          padding: 12px 16px;
-          background: rgba(8,8,16,0.95);
-          border-top: 1px solid rgba(255,255,255,0.06);
-          display: flex; align-items: center; gap: 10px;
+          padding: 10px 12px;
+          padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+          background: ${palette.surface};
+          border-top: 1px solid ${palette.border};
+          display: flex; align-items: center; gap: 8px;
           position: relative; z-index: 50;
-        }
-        .cr-input-bar::before {
-          content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(139,92,246,0.25), transparent);
         }
 
         .cr-text-input {
-          flex: 1; background: rgba(255,255,255,0.05);
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 14px; padding: 12px 16px;
-          color: #e2e8f0; font-size: 14px;
+          flex: 1; background: ${palette.bg};
+          border: 1px solid ${palette.border};
+          border-radius: 14px; padding: 11px 14px;
+          color: ${palette.text}; font-size: 14px;
           font-family: 'DM Sans', sans-serif;
           outline: none; transition: all 0.2s ease;
           resize: none;
         }
-        .cr-text-input::placeholder { color: '#1f2937'; }
-        .cr-text-input:focus {
-          border-color: rgba(139,92,246,0.5);
-          background: rgba(139,92,246,0.06);
-          box-shadow: 0 0 0 3px rgba(139,92,246,0.08);
-        }
+        .cr-text-input::placeholder { color: ${palette.textMuted}; }
 
         .cr-send-btn {
-          width: 46px; height: 46px; border-radius: 14px; border: none; cursor: pointer;
-          background: linear-gradient(135deg, #7c3aed, #4f46e5);
+          width: 44px; height: 44px; border-radius: 14px; border: none; cursor: pointer;
+          background: ${palette.accent};
           color: #fff; font-size: 18px; flex-shrink: 0;
           display: flex; align-items: center; justify-content: center;
-          transition: all 0.2s ease; position: relative; overflow: hidden;
         }
-        .cr-send-btn::before {
-          content: ''; position: absolute; inset: 0;
-          background: linear-gradient(135deg, #8b5cf6, #6366f1);
-          opacity: 0; transition: opacity 0.2s;
-        }
-        .cr-send-btn:hover::before { opacity: 1; }
-        .cr-send-btn:active { transform: scale(0.94); }
         .cr-send-btn span { position: relative; z-index: 1; }
         .cr-send-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
         .cr-attach-btn {
-          width: 44px; height: 46px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08);
-          background: rgba(255,255,255,0.05); color: #94a3b8; font-size: 18px;
+          width: 42px; height: 44px; border-radius: 14px; border: 1px solid ${palette.border};
+          background: ${palette.surfaceMuted}; color: ${palette.textMuted}; font-size: 18px;
           cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-          transition: all 0.2s ease;
         }
-        .cr-attach-btn:hover { background: rgba(255,255,255,0.1); color: #e2e8f0; }
 
         .cr-file-preview {
           padding: 8px 16px; background: rgba(15,15,28,0.95);
@@ -817,6 +796,7 @@ function ChatRoom() {
         <button onClick={sendMessage} disabled={isSending} className="cr-send-btn">
           <span>{isSending ? "…" : "↑"}</span>
         </button>
+      </div>
       </div>
     </div>
   );

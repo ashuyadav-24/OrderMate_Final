@@ -117,5 +117,33 @@ export const CHAT_THEMES = [
   },
 ];
 
-export const getThemeById = (id) =>
-  CHAT_THEMES.find((t) => t.id === id) || CHAT_THEMES[0];
+const whatsappLightSvg = encodeSvg(`
+<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'>
+  <g fill='none' stroke='rgba(15,23,42,0.06)' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>
+    <path d='M25 32h18l-2 12H28z'/><circle cx='30' cy='50' r='2'/><circle cx='40' cy='50' r='2'/>
+    <path d='M95 22c9 0 16 6 16 13s-7 13-16 13c-3 0-6-.7-8-2l-6 3 2-6c-2-2-4-5-4-8 0-7 7-13 16-13z'/>
+    <path d='M165 26l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/>
+    <path d='M36 92l-6 14h8l-4 14 14-18h-8l6-10z'/>
+    <circle cx='115' cy='102' r='12'/><path d='M110 99h1m9 0h1m-9 6c2 2 6 2 8 0'/>
+    <path d='M172 92h20v16a10 10 0 0 1-20 0z'/><path d='M192 96h4a3 3 0 0 1 0 6h-4'/>
+    <path d='M24 156l14 14m0-14l-14 14'/>
+    <path d='M86 164c0-7 6-12 12-12 4 0 7 2 9 5 2-3 5-5 9-5 6 0 12 5 12 12 0 10-21 20-21 20s-21-10-21-20z'/>
+    <path d='M166 154l18 8-18 8 4-8z'/>
+    <circle cx='66' cy='72' r='3'/><circle cx='148' cy='62' r='2.5'/><circle cx='144' cy='138' r='3'/><circle cx='62' cy='194' r='2.5'/>
+  </g>
+</svg>`);
+
+export const getThemeById = (id, isDark = true) => {
+  const found = CHAT_THEMES.find((t) => t.id === id) || CHAT_THEMES[0];
+  if (found.id === "whatsapp-doodle" && !isDark) {
+    return {
+      ...found,
+      bgColor: "#EFEAE2",
+      bgImage: `${whatsappLightSvg}, radial-gradient(circle at 20% 20%, rgba(15,118,110,0.06), transparent 55%)`,
+      bgSize: "220px 220px, 100% 100%",
+      bubbleMine: "linear-gradient(135deg, #0F766E, #0D9488)",
+      isLightWallpaper: true,
+    };
+  }
+  return { ...found, isLightWallpaper: false };
+};

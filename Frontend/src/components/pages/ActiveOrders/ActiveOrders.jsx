@@ -4,14 +4,17 @@ import { useNavigate } from "react-router-dom";
 import { socket, ensureSocketConnected } from "../../../socket";
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
 import { useTabNotifications } from "../../../hooks/useTabNotifications.js";
+import { useTheme } from "../../../context/ThemeContext.jsx";
+import ThemeToggle from "../../ThemeToggle.jsx";
+import BottomNav from "../../BottomNav.jsx";
 import ProfileModal from "../../ProfileModal.jsx";
-import { Search, Plus, Home as HomeIcon, Users, Clock, MessageCircle } from "lucide-react";
+import { Search, Users, Clock, MessageCircle } from "lucide-react";
 
 function ActiveOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
+  const [segment, setSegment] = useState("all"); // all | mine | open
   const [showProfile, setShowProfile] = useState(false);
   const [requestedIds, setRequestedIds] = useState(
     () => JSON.parse(localStorage.getItem("requestedIds") || "[]")
@@ -20,6 +23,7 @@ function ActiveOrders() {
   const [toast, setToast] = useState(null);
   const navigate = useNavigate();
   const { notify } = useTabNotifications();
+  const { palette } = useTheme();
 
   const getUser = () => {
     try {
@@ -84,14 +88,14 @@ function ActiveOrders() {
     socket.emit("joinUserRoom");
 
     const handleAccepted = async ({ orderId }) => {
-      showToast("🎉 Request accepted! You can now start the chat.", "success");
+      showToast("Request accepted! Open chat", "success");
       notify("Request accepted! Open chat →");
       setRequestedIds((prev) => prev.filter((id) => id !== orderId));
       await fetchOrders();
     };
 
     const handleDeclined = ({ orderId }) => {
-      showToast("❌ Request declined", "error");
+      showToast("Request declined", "error");
       setRequestedIds((prev) => prev.filter((id) => id !== orderId));
     };
 
@@ -124,16 +128,16 @@ function ActiveOrders() {
     try {
       await API.post("/requests/send", { orderId, amount: 0 });
       setRequestedIds((prev) => (prev.includes(orderId) ? prev : [...prev, orderId]));
-      showToast("⏳ Request sent to admin");
+      showToast("Request sent to admin");
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to join", "error");
     }
   };
 
-  const statusColor = (status) => {
-    if (status === "open") return { bg: "rgba(5,150,105,0.16)", color: "#34d399", border: "rgba(52,211,153,0.28)" };
-    if (status === "matched") return { bg: "rgba(59,130,246,0.16)", color: "#60a5fa", border: "rgba(96,165,250,0.28)" };
-    return { bg: "rgba(255,255,255,0.05)", color: "#64748b", border: "rgba(255,255,255,0.08)" };
+  const handleLogout = () => {
+    localStorage.clear();
+    socket.disconnect();
+    navigate("/");
   };
 
   const platformEmoji = {
@@ -146,107 +150,51 @@ function ActiveOrders() {
     jiomart: "🔵",
   };
 
-  const initials = (user.name || user.userName || "U")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
-
   const filteredOrders = orders.filter((order) => {
-    const plat = (order.platform || "").toLowerCase();
-    const matchesFilter =
-      filter === "all"
+    const matchesSegment =
+      segment === "all"
         ? true
-        : filter === "mine"
+        : segment === "mine"
         ? isAdmin(order) || isParticipant(order)
-        : plat === filter;
+        : order.status === "open";
 
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
-      plat.includes(q) ||
+      (order.platform || "").toLowerCase().includes(q) ||
       (order.hostel || "").toLowerCase().includes(q) ||
       (order.admin?.userName || "").toLowerCase().includes(q);
 
-    return matchesFilter && matchesSearch;
+    return matchesSegment && matchesSearch;
   });
 
-  const filterChips = [
-    { id: "all", label: "All" },
-    { id: "mine", label: "My Chats" },
-    { id: "instamart", label: "🛒 Instamart" },
-    { id: "blinkit", label: "💛 Blinkit" },
-    { id: "zepto", label: "⚡ Zepto" },
-    { id: "amazon", label: "📦 Amazon" },
-    { id: "flipkart", label: "🛍️ Flipkart" },
-  ];
-
   return (
-    <div style={{ minHeight: "100vh", background: "#07070e", padding: "24px 20px 40px", position: "relative", fontFamily: "'DM Sans', sans-serif", color: "#e2e8f0" }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600;700&display=swap');
-
-        .ao-grid {
-          position: fixed; inset: 0;
-          background-image:
-            linear-gradient(rgba(139,92,246,0.035) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(139,92,246,0.035) 1px, transparent 1px);
-          background-size: 48px 48px; pointer-events: none;
-        }
-        .ao-orb {
-          position: fixed; top: -100px; right: -100px; width: 400px; height: 400px;
-          background: radial-gradient(circle, rgba(109,40,217,0.22) 0%, transparent 70%);
-          pointer-events: none;
-        }
-        .ao-container {
-          max-width: 1040px; margin: 0 auto; position: relative; z-index: 5;
-        }
-        .ao-title {
-          font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; color: #f8fafc; letter-spacing: -0.5px;
-        }
-        .ao-orders-grid {
-          display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px;
-        }
-        .ao-card {
-          background: rgba(14,14,24,0.85); border: 1px solid rgba(255,255,255,0.07);
-          border-radius: 20px; padding: 20px; position: relative; transition: all 0.2s ease; overflow: hidden;
-        }
-        .ao-card:hover { border-color: rgba(139,92,246,0.35); transform: translateY(-2px); }
-        .ao-platform {
-          font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; color: #f1f5f9; text-transform: capitalize;
-        }
-        .ao-badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; border: 1px solid; }
-        .ao-btn {
-          width: 100%; padding: 11px; border-radius: 12px; border: none;
-          font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
-          cursor: pointer; margin-top: 14px; transition: all 0.2s ease;
-          display: flex; align-items: center; justify-content: center; gap: 6px;
-        }
-        .ao-btn:disabled { cursor: not-allowed; opacity: 0.55; }
-        .ao-btn-join { background: linear-gradient(135deg, #7c3aed, #4f46e5); color: #fff; }
-        .ao-btn-chat { background: rgba(5,150,105,0.2); color: #34d399; border: 1px solid rgba(52,211,153,0.28) !important; }
-        .ao-btn-disabled { background: rgba(255,255,255,0.04); color: #64748b; border: 1px solid rgba(255,255,255,0.06) !important; }
-        .ao-toast {
-          position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-          z-index: 9999; padding: 12px 22px; border-radius: 12px;
-          font-size: 13px; font-weight: 500; color: #fff; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-        }
-      `}</style>
-
-      <div className="ao-grid" />
-      <div className="ao-orb" />
-
+    <div
+      style={{
+        minHeight: "100dvh",
+        background: palette.bg,
+        color: palette.text,
+        fontFamily: "'DM Sans', sans-serif",
+        paddingBottom: 92,
+      }}
+    >
       {toast && (
         <div
-          className="ao-toast"
           style={{
-            background:
-              toast.type === "success"
-                ? "linear-gradient(135deg,#059669,#047857)"
-                : toast.type === "error"
-                ? "linear-gradient(135deg,#dc2626,#b91c1c)"
-                : "linear-gradient(135deg,#7c3aed,#4f46e5)",
+            position: "fixed",
+            top: 16,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 9999,
+            padding: "10px 18px",
+            borderRadius: 12,
+            background: toast.type === "error" ? palette.danger : palette.accent,
+            color: "#FFFFFF",
+            fontSize: 13,
+            fontWeight: 500,
+            boxShadow: palette.shadow,
+            maxWidth: "88vw",
+            textAlign: "center",
           }}
         >
           {toast.msg}
@@ -259,129 +207,152 @@ function ActiveOrders() {
         user={user}
         onUserUpdated={(updated) => setUser(updated)}
         onToast={showToast}
+        onLogout={handleLogout}
       />
 
-      <div className="ao-container">
-        {/* Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, gap: 12, flexWrap: "wrap" }}>
+      <div style={{ maxWidth: 480, margin: "0 auto", padding: "18px 18px 20px" }}>
+        {/* Minimal Header */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>
-            <div className="ao-title">Active Orders</div>
-            <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-              {filteredOrders.length} order{filteredOrders.length === 1 ? "" : "s"} available
+            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.4px", color: palette.text }}>
+              Active Orders
+            </div>
+            <div style={{ fontSize: 12, color: palette.textMuted, marginTop: 1 }}>
+              {filteredOrders.length} order{filteredOrders.length === 1 ? "" : "s"}
             </div>
           </div>
+
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button
-              onClick={() => navigate("/create-order")}
-              style={{
-                display: "flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 11,
-                border: "none", background: "linear-gradient(135deg, #7c3aed, #4f46e5)",
-                color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer",
-              }}
-            >
-              <Plus size={14} /> New Order
-            </button>
-            <button
-              onClick={() => navigate("/home")}
-              style={{
-                width: 36, height: 36, borderRadius: 11, border: "1px solid rgba(255,255,255,0.08)",
-                background: "rgba(255,255,255,0.04)", color: "#94a3b8", cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}
-              title="Home"
-            >
-              <HomeIcon size={16} />
-            </button>
-            <button
-              onClick={() => setShowProfile(true)}
-              style={{
-                width: 36, height: 36, borderRadius: 11, border: "1px solid rgba(139,92,246,0.3)",
-                background: "linear-gradient(135deg, #8b5cf6, #3b82f6)", color: "#fff",
-                fontFamily: "'Syne', sans-serif", fontWeight: 800, fontSize: 12, cursor: "pointer",
-              }}
-              title="Profile"
-            >
-              {initials}
-            </button>
+            <ThemeToggle />
             <NotificationBell />
           </div>
         </div>
 
-        {/* Search + Filter Bar */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 22, alignItems: "center" }}>
-          <div style={{ position: "relative", flex: "1 1 240px", maxWidth: 340 }}>
-            <Search size={15} color="#64748b" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search platform, hostel, or @user..."
-              style={{
-                width: "100%", boxSizing: "border-box", padding: "10px 12px 10px 36px",
-                borderRadius: 12, border: "1px solid rgba(255,255,255,0.08)",
-                background: "rgba(255,255,255,0.04)", color: "#f1f5f9", fontSize: 13, outline: "none",
-              }}
-            />
-          </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {filterChips.map((chip) => {
-              const active = filter === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  onClick={() => setFilter(chip.id)}
-                  style={{
-                    padding: "8px 12px", borderRadius: 11, fontSize: 12, fontWeight: 600, cursor: "pointer",
-                    border: active ? "1px solid rgba(139,92,246,0.5)" : "1px solid rgba(255,255,255,0.07)",
-                    background: active ? "rgba(139,92,246,0.22)" : "rgba(255,255,255,0.04)",
-                    color: active ? "#ddd6fe" : "#94a3b8",
-                  }}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
+        {/* Search */}
+        <div style={{ position: "relative", marginBottom: 12 }}>
+          <Search
+            size={15}
+            color={palette.textMuted}
+            style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)" }}
+          />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search platform, hostel, or @user"
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              padding: "11px 14px 11px 38px",
+              borderRadius: 14,
+              border: `1px solid ${palette.border}`,
+              background: palette.surface,
+              color: palette.text,
+              fontSize: 14,
+              outline: "none",
+            }}
+          />
         </div>
 
-        {/* Orders */}
+        {/* 3 Clean Segment Tabs */}
+        <div
+          style={{
+            display: "flex",
+            padding: 4,
+            borderRadius: 14,
+            background: palette.surfaceMuted,
+            border: `1px solid ${palette.border}`,
+            marginBottom: 18,
+          }}
+        >
+          {[
+            { id: "all", label: "All" },
+            { id: "mine", label: "My Chats" },
+            { id: "open", label: "Open" },
+          ].map((tab) => {
+            const active = segment === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSegment(tab.id)}
+                style={{
+                  flex: 1,
+                  padding: "8px 0",
+                  borderRadius: 10,
+                  border: "none",
+                  background: active ? palette.surface : "transparent",
+                  color: active ? palette.text : palette.textMuted,
+                  fontSize: 13,
+                  fontWeight: active ? 600 : 500,
+                  cursor: "pointer",
+                  boxShadow: active ? palette.shadow : "none",
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Orders List */}
         {loading ? (
-          <div className="ao-orders-grid">
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {[1, 2, 3].map((i) => (
-              <div key={i} className="ao-card" style={{ opacity: 0.4 }}>
-                <div style={{ height: 18, width: "45%", background: "rgba(255,255,255,0.08)", borderRadius: 6, marginBottom: 12 }} />
-                <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 4, margin: "12px 0" }} />
-                <div style={{ height: 38, background: "rgba(255,255,255,0.04)", borderRadius: 12, marginTop: 14 }} />
+              <div
+                key={i}
+                style={{
+                  borderRadius: 18,
+                  padding: 18,
+                  background: palette.surface,
+                  border: `1px solid ${palette.border}`,
+                  opacity: 0.55,
+                }}
+              >
+                <div style={{ height: 16, width: "40%", background: palette.surfaceMuted, borderRadius: 6, marginBottom: 12 }} />
+                <div style={{ height: 5, background: palette.surfaceMuted, borderRadius: 4, marginBottom: 12 }} />
+                <div style={{ height: 38, background: palette.surfaceMuted, borderRadius: 12 }} />
               </div>
             ))}
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div style={{
-            textAlign: "center", padding: "56px 24px", borderRadius: 24,
-            background: "rgba(15,15,25,0.75)", border: "1px solid rgba(255,255,255,0.07)",
-            maxWidth: 480, margin: "40px auto",
-          }}>
-            <div style={{ fontSize: 44, marginBottom: 12 }}>🛒</div>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 20, fontWeight: 700, color: "#f1f5f9" }}>
-              {orders.length === 0 ? "No Active Orders Yet" : "No Matching Orders"}
+          <div
+            style={{
+              textAlign: "center",
+              padding: "44px 20px",
+              borderRadius: 20,
+              background: palette.surface,
+              border: `1px solid ${palette.border}`,
+              marginTop: 12,
+            }}
+          >
+            <div style={{ fontSize: 34, marginBottom: 10 }}>🛒</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: palette.text }}>
+              {orders.length === 0 ? "No active orders yet" : "No matching orders"}
             </div>
-            <div style={{ fontSize: 13, color: "#64748b", marginTop: 6, marginBottom: 20 }}>
+            <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 5, marginBottom: 18 }}>
               {orders.length === 0
-                ? "Be the first in your hostel to start a group cart and save on delivery!"
-                : "Try clearing your search or switching platform filters."}
+                ? "Start a group order and invite your hostelmates."
+                : "Try a different search or filter tab."}
             </div>
             <button
-              onClick={() => (orders.length === 0 ? navigate("/create-order") : (setSearch(""), setFilter("all")))}
+              type="button"
+              onClick={() => (orders.length === 0 ? navigate("/create-order") : (setSearch(""), setSegment("all")))}
               style={{
-                padding: "11px 20px", borderRadius: 12, border: "none", cursor: "pointer",
-                background: "linear-gradient(135deg, #7c3aed, #4f46e5)", color: "#fff",
-                fontWeight: 600, fontSize: 13,
+                padding: "11px 20px",
+                borderRadius: 12,
+                border: "none",
+                background: palette.accent,
+                color: "#FFFFFF",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
               }}
             >
-              {orders.length === 0 ? "+ Create First Order" : "Reset Filters"}
+              {orders.length === 0 ? "Create Order" : "Show All"}
             </button>
           </div>
         ) : (
-          <div className="ao-orders-grid">
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {filteredOrders.map((order) => {
               const admin = isAdmin(order);
               const participant = isParticipant(order);
@@ -389,84 +360,132 @@ function ActiveOrders() {
               const isClosed = order.status === "closed";
               const chatReady = order.isChatEnabled === true;
 
-              let label, btnClass, disabled, action;
+              let label, variant, disabled, action;
               if (isClosed) {
                 label = "Closed";
-                btnClass = "ao-btn ao-btn-disabled";
+                variant = "muted";
                 disabled = true;
               } else if (admin && chatReady) {
                 label = "Open Chat";
-                btnClass = "ao-btn ao-btn-chat";
+                variant = "chat";
                 disabled = false;
                 action = () => navigate(`/chat/${order._id}`);
               } else if (admin) {
-                label = "👑 Waiting for members...";
-                btnClass = "ao-btn ao-btn-disabled";
+                label = "Waiting for members";
+                variant = "muted";
                 disabled = true;
               } else if (participant) {
                 label = "Open Chat";
-                btnClass = "ao-btn ao-btn-chat";
+                variant = "chat";
                 disabled = false;
                 action = () => navigate(`/chat/${order._id}`);
               } else if (requested) {
-                label = "⏳ Pending Approval...";
-                btnClass = "ao-btn ao-btn-disabled";
+                label = "Pending approval";
+                variant = "muted";
                 disabled = true;
               } else {
                 label = "Join Order";
-                btnClass = "ao-btn ao-btn-join";
+                variant = "primary";
                 disabled = false;
                 action = () => handleJoin(order._id);
               }
 
-              const sc = statusColor(order.status);
               const progress = Math.min(100, ((order.currentAmount || 0) / (order.targetAmount || 1)) * 100);
+              const timeLeft = getTimeLeft(order.expiresAt);
 
               return (
-                <div key={order._id} className="ao-card">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+                <div
+                  key={order._id}
+                  style={{
+                    background: palette.surface,
+                    border: `1px solid ${palette.border}`,
+                    borderRadius: 18,
+                    padding: 16,
+                    boxShadow: palette.shadow,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                     <div>
-                      <div className="ao-platform">
+                      <div style={{ fontSize: 16, fontWeight: 700, textTransform: "capitalize", color: palette.text }}>
                         {platformEmoji[order.platform?.toLowerCase()] || "🛒"} {order.platform}
                       </div>
-                      <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>Hostel {order.hostel}</div>
+                      <div style={{ fontSize: 12, color: palette.textMuted, marginTop: 2 }}>
+                        Hostel {order.hostel} {order.admin?.userName ? `· @${order.admin.userName}` : ""}
+                      </div>
                     </div>
-                    <span className="ao-badge" style={{ background: sc.bg, color: sc.color, borderColor: sc.border }}>
+                    <span
+                      style={{
+                        padding: "3px 9px",
+                        borderRadius: 20,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        background: order.status === "closed" ? palette.surfaceMuted : palette.accentSoft,
+                        color: order.status === "closed" ? palette.textMuted : palette.accentText,
+                        textTransform: "capitalize",
+                      }}
+                    >
                       {order.status}
                     </span>
                   </div>
 
-                  <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 4, margin: "12px 0 8px", overflow: "hidden" }}>
+                  <div style={{ height: 5, background: palette.surfaceMuted, borderRadius: 4, margin: "12px 0 8px", overflow: "hidden" }}>
                     <div
                       style={{
                         height: "100%",
                         width: `${progress}%`,
-                        background: "linear-gradient(90deg, #8b5cf6, #34d399)",
+                        background: palette.accent,
                         borderRadius: 4,
-                        transition: "width 0.4s ease",
                       }}
                     />
                   </div>
 
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginTop: 4 }}>
-                    <span style={{ color: "#34d399", fontWeight: 600 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 10 }}>
+                    <span style={{ color: palette.accentText, fontWeight: 600 }}>
                       Need ₹{Math.max(0, (order.targetAmount || 0) - (order.currentAmount || 0))} more
                     </span>
-                    <span style={{ color: "#64748b" }}>Target ₹{order.targetAmount}</span>
+                    <span style={{ color: palette.textMuted }}>Target ₹{order.targetAmount}</span>
                   </div>
 
-                  <div style={{ display: "flex", gap: 14, marginTop: 12, flexWrap: "wrap", fontSize: 12, color: "#64748b" }}>
+                  <div style={{ display: "flex", gap: 14, fontSize: 12, color: palette.textMuted, marginBottom: 12 }}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                       <Users size={13} /> {order.participants?.length || 0} joined
                     </span>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: getTimeLeft(order.expiresAt) === "Expired" ? "#ef4444" : "#64748b" }}>
-                      <Clock size={13} /> {getTimeLeft(order.expiresAt)}
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: timeLeft === "Expired" ? palette.danger : palette.textMuted }}>
+                      <Clock size={13} /> {timeLeft}
                     </span>
-                    {order.admin?.userName && <span>by @{order.admin.userName}</span>}
                   </div>
 
-                  <button onClick={action} disabled={disabled} className={btnClass}>
-                    {btnClass.includes("ao-btn-chat") && <MessageCircle size={15} />}
+                  <button
+                    type="button"
+                    onClick={action}
+                    disabled={disabled}
+                    style={{
+                      width: "100%",
+                      padding: "11px",
+                      borderRadius: 12,
+                      border: variant === "muted" ? `1px solid ${palette.border}` : "none",
+                      background:
+                        variant === "primary"
+                          ? palette.accent
+                          : variant === "chat"
+                          ? palette.accentSoft
+                          : palette.surfaceMuted,
+                      color:
+                        variant === "primary"
+                          ? "#FFFFFF"
+                          : variant === "chat"
+                          ? palette.accentText
+                          : palette.textMuted,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: disabled ? "not-allowed" : "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 6,
+                    }}
+                  >
+                    {variant === "chat" && <MessageCircle size={15} />}
                     <span>{label}</span>
                   </button>
                 </div>
@@ -475,6 +494,8 @@ function ActiveOrders() {
           </div>
         )}
       </div>
+
+      <BottomNav onOpenProfile={() => setShowProfile(true)} />
     </div>
   );
 }

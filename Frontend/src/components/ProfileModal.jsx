@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
-import { X, Edit3, Check, Building2, Home as HomeIcon, Mail, AtSign, Phone, User } from "lucide-react";
+import { X, Edit3, Check, LogOut, Sun, Moon } from "lucide-react";
 import { API } from "../api/api.js";
+import { useTheme } from "../context/ThemeContext.jsx";
 
-function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
+function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast, onLogout }) {
+  const { isDark, toggleTheme, palette } = useTheme();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -55,7 +57,7 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
       localStorage.setItem("user", JSON.stringify(updatedUser));
       onUserUpdated?.(updatedUser);
       setEditing(false);
-      onToast?.("Profile updated!", "success");
+      onToast?.("Profile updated", "success");
     } catch (err) {
       onToast?.(err.response?.data?.message || "Failed to update profile", "error");
     } finally {
@@ -69,14 +71,13 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(4, 4, 10, 0.78)",
-        backdropFilter: "blur(8px)",
-        WebkitBackdropFilter: "blur(8px)",
+        background: "rgba(0, 0, 0, 0.45)",
+        backdropFilter: "blur(4px)",
+        WebkitBackdropFilter: "blur(4px)",
         zIndex: 1000,
         display: "flex",
-        alignItems: "center",
+        alignItems: "flex-end",
         justifyContent: "center",
-        padding: 20,
         fontFamily: "'DM Sans', sans-serif",
       }}
     >
@@ -84,20 +85,30 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%",
-          maxWidth: 430,
-          background: "linear-gradient(160deg, rgba(20, 20, 34, 0.98), rgba(10, 10, 18, 0.99))",
-          border: "1px solid rgba(139, 92, 246, 0.28)",
-          borderRadius: 24,
-          padding: 26,
-          boxShadow: "0 30px 80px rgba(0, 0, 0, 0.7)",
-          position: "relative",
+          maxWidth: 480,
+          maxHeight: "88vh",
+          overflowY: "auto",
+          background: palette.surface,
+          borderTop: `1px solid ${palette.border}`,
+          borderRadius: "24px 24px 0 0",
+          padding: "16px 20px 28px",
+          boxShadow: "0 -12px 40px rgba(0, 0, 0, 0.2)",
         }}
       >
+        {/* Drag handle */}
+        <div
+          style={{
+            width: 38,
+            height: 4,
+            borderRadius: 4,
+            background: palette.border,
+            margin: "0 auto 16px",
+          }}
+        />
+
         {/* Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-          <span style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 16, color: "#e2e8f0" }}>
-            My Profile
-          </span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+          <span style={{ fontWeight: 700, fontSize: 16, color: palette.text }}>Profile</span>
           <div style={{ display: "flex", gap: 8 }}>
             {!editing && (
               <button
@@ -106,12 +117,12 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 6,
+                  gap: 5,
                   padding: "7px 12px",
                   borderRadius: 10,
-                  border: "1px solid rgba(139, 92, 246, 0.3)",
-                  background: "rgba(139, 92, 246, 0.14)",
-                  color: "#c4b5fd",
+                  border: `1px solid ${palette.border}`,
+                  background: palette.surfaceMuted,
+                  color: palette.text,
                   fontSize: 12,
                   fontWeight: 600,
                   cursor: "pointer",
@@ -127,9 +138,9 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
                 width: 32,
                 height: 32,
                 borderRadius: 10,
-                border: "1px solid rgba(255,255,255,0.08)",
-                background: "rgba(255,255,255,0.04)",
-                color: "#94a3b8",
+                border: `1px solid ${palette.border}`,
+                background: palette.surfaceMuted,
+                color: palette.textMuted,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -141,99 +152,133 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
           </div>
         </div>
 
-        {/* Avatar & Identity */}
-        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
+        {/* Avatar */}
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
           <div
             style={{
-              width: 58,
-              height: 58,
-              borderRadius: 18,
-              background: "linear-gradient(135deg, #8b5cf6, #3b82f6)",
+              width: 52,
+              height: 52,
+              borderRadius: 16,
+              background: palette.accentSoft,
+              color: palette.accentText,
+              border: `1px solid ${palette.border}`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontFamily: "'Syne', sans-serif",
-              fontWeight: 800,
-              fontSize: 21,
-              color: "#fff",
+              fontWeight: 700,
+              fontSize: 18,
               flexShrink: 0,
-              boxShadow: "0 8px 24px rgba(124, 58, 237, 0.35)",
             }}
           >
             {initials}
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 18, color: "#f8fafc" }}>
+            <div style={{ fontWeight: 700, fontSize: 17, color: palette.text }}>
               {user.name || "OrderMate User"}
             </div>
-            <div style={{ fontSize: 13, color: "#a78bfa", marginTop: 2 }}>
-              @{user.userName || "username"}
+            <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 2 }}>
+              @{user.userName || "username"} · {user.hostelName || "No hostel"}
             </div>
-            {user.hostelName && (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  marginTop: 6,
-                  padding: "3px 9px",
-                  borderRadius: 20,
-                  background: "rgba(16, 185, 129, 0.14)",
-                  border: "1px solid rgba(16, 185, 129, 0.28)",
-                  color: "#34d399",
-                  fontSize: 11,
-                  fontWeight: 600,
-                }}
-              >
-                <HomeIcon size={11} /> {user.hostelName}
-              </div>
-            )}
           </div>
         </div>
 
         {!editing ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {[
-              { icon: <User size={15} color="#a78bfa" />, label: "Full Name", value: user.name || "Not set" },
-              { icon: <AtSign size={15} color="#60a5fa" />, label: "Username", value: user.userName ? `@${user.userName}` : "Not set" },
-              { icon: <HomeIcon size={15} color="#34d399" />, label: "Hostel", value: user.hostelName || "Not set" },
-              { icon: <Building2 size={15} color="#f59e0b" />, label: "College", value: user.collegeName || "Not set" },
-              { icon: <Mail size={15} color="#94a3b8" />, label: "Email", value: user.email || "Not set" },
-              { icon: <Phone size={15} color="#f472b6" />, label: "Phone", value: user.phoneNo || "Not set" },
-            ].map((item) => (
-              <div
-                key={item.label}
+          <>
+            <div
+              style={{
+                borderRadius: 16,
+                border: `1px solid ${palette.border}`,
+                background: palette.bg,
+                overflow: "hidden",
+                marginBottom: 14,
+              }}
+            >
+              {[
+                { label: "Name", value: user.name || "Not set" },
+                { label: "Hostel", value: user.hostelName || "Not set" },
+                { label: "College", value: user.collegeName || "Not set" },
+                { label: "Email", value: user.email || "Not set" },
+                { label: "Phone", value: user.phoneNo || "Not set" },
+              ].map((row, idx, arr) => (
+                <div
+                  key={row.label}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "12px 14px",
+                    borderBottom: idx < arr.length - 1 ? `1px solid ${palette.border}` : "none",
+                    fontSize: 13,
+                  }}
+                >
+                  <span style={{ color: palette.textMuted }}>{row.label}</span>
+                  <span style={{ color: palette.text, fontWeight: 500, maxWidth: "62%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {row.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Theme + Logout row */}
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                type="button"
+                onClick={toggleTheme}
                 style={{
+                  flex: 1,
+                  padding: "12px",
+                  borderRadius: 14,
+                  border: `1px solid ${palette.border}`,
+                  background: palette.surfaceMuted,
+                  color: palette.text,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "11px 14px",
-                  borderRadius: 14,
-                  background: "rgba(255,255,255,0.03)",
-                  border: "1px solid rgba(255,255,255,0.06)",
+                  justifyContent: "center",
+                  gap: 7,
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#94a3b8", fontSize: 12 }}>
-                  {item.icon}
-                  <span>{item.label}</span>
-                </div>
-                <span style={{ color: "#e2e8f0", fontSize: 13, fontWeight: 500, maxWidth: "60%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {item.value}
-                </span>
-              </div>
-            ))}
-          </div>
+                {isDark ? <Sun size={15} /> : <Moon size={15} />}
+                {isDark ? "Light Mode" : "Dark Mode"}
+              </button>
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  style={{
+                    flex: 1,
+                    padding: "12px",
+                    borderRadius: 14,
+                    border: `1px solid ${palette.border}`,
+                    background: palette.dangerSoft,
+                    color: palette.danger,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 7,
+                  }}
+                >
+                  <LogOut size={15} /> Log out
+                </button>
+              )}
+            </div>
+          </>
         ) : (
           <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {[
               { key: "name", label: "Full Name", placeholder: "Your name" },
               { key: "userName", label: "Username", placeholder: "e.g. ashutosh_24" },
-              { key: "hostelName", label: "Hostel", placeholder: "e.g. Hostel K / Meghe" },
+              { key: "hostelName", label: "Hostel", placeholder: "e.g. Hostel K" },
               { key: "collegeName", label: "College", placeholder: "e.g. NIT Jamshedpur" },
-              { key: "phoneNo", label: "Phone Number", placeholder: "10-digit mobile number" },
+              { key: "phoneNo", label: "Phone", placeholder: "10-digit mobile number" },
             ].map((field) => (
               <div key={field.key}>
-                <label style={{ display: "block", fontSize: 11, color: "#94a3b8", marginBottom: 5, fontWeight: 500 }}>
+                <label style={{ display: "block", fontSize: 12, color: palette.textMuted, marginBottom: 5, fontWeight: 500 }}>
                   {field.label}
                 </label>
                 <input
@@ -243,12 +288,12 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
                   style={{
                     width: "100%",
                     boxSizing: "border-box",
-                    padding: "10px 13px",
+                    padding: "11px 13px",
                     borderRadius: 12,
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    background: "rgba(255,255,255,0.04)",
-                    color: "#f1f5f9",
-                    fontSize: 13,
+                    border: `1px solid ${palette.border}`,
+                    background: palette.bg,
+                    color: palette.text,
+                    fontSize: 14,
                     outline: "none",
                   }}
                 />
@@ -261,11 +306,11 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
                 onClick={() => setEditing(false)}
                 style={{
                   flex: 1,
-                  padding: "11px",
+                  padding: "12px",
                   borderRadius: 12,
-                  border: "1px solid rgba(255,255,255,0.1)",
-                  background: "rgba(255,255,255,0.04)",
-                  color: "#94a3b8",
+                  border: `1px solid ${palette.border}`,
+                  background: palette.surfaceMuted,
+                  color: palette.text,
                   fontSize: 13,
                   fontWeight: 600,
                   cursor: "pointer",
@@ -282,18 +327,18 @@ function ProfileModal({ isOpen, onClose, user, onUserUpdated, onToast }) {
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 6,
-                  padding: "11px",
+                  padding: "12px",
                   borderRadius: 12,
                   border: "none",
-                  background: "linear-gradient(135deg, #7c3aed, #4f46e5)",
-                  color: "#fff",
+                  background: palette.accent,
+                  color: "#FFFFFF",
                   fontSize: 13,
                   fontWeight: 600,
                   cursor: saving ? "not-allowed" : "pointer",
                   opacity: saving ? 0.7 : 1,
                 }}
               >
-                <Check size={14} /> {saving ? "Saving..." : "Save Changes"}
+                <Check size={14} /> {saving ? "Saving..." : "Save"}
               </button>
             </div>
           </form>
