@@ -3,11 +3,11 @@ import { useState, useEffect } from "react";
 import { API } from "../../../api/api.js";
 import { useTheme } from "../../../context/ThemeContext.jsx";
 import ThemeToggle from "../../ThemeToggle.jsx";
-import { ArrowRight, ShieldCheck, Sparkles, MoonStar } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 function Login() {
   const navigate = useNavigate();
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -48,9 +48,24 @@ function Login() {
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
+        position: "relative",
       }}
     >
-      <div style={{ maxWidth: 460, width: "100%", margin: "0 auto", padding: "20px 20px 28px", boxSizing: "border-box", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+      {isDark && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 260,
+            background: palette.heroGradient,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
+      <div style={{ maxWidth: 460, width: "100%", margin: "0 auto", padding: "20px 20px 28px", boxSizing: "border-box", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", position: "relative", zIndex: 2 }}>
         {/* Top Bar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -60,7 +75,6 @@ function Login() {
                 height: 34,
                 borderRadius: 11,
                 background: palette.accentSoft,
-                color: palette.accentText,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -69,36 +83,16 @@ function Login() {
             >
               🍜
             </span>
-            <div>
-              <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: 18, letterSpacing: "-0.3px", color: palette.text }}>
-                OrderMate
-              </div>
-              <div style={{ fontSize: 11, color: palette.textMuted }}>Hostel group carts</div>
-            </div>
+            <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: 19, color: palette.text }}>
+              OrderMate
+            </span>
           </div>
 
           <ThemeToggle />
         </div>
 
-        {/* Main Content */}
-        <div style={{ my: "auto", padding: "28px 0" }}>
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "5px 11px",
-              borderRadius: 999,
-              background: palette.amberSoft,
-              color: palette.amber,
-              fontSize: 12,
-              fontWeight: 600,
-              marginBottom: 14,
-            }}
-          >
-            <MoonStar size={13} /> Late-night cravings? Pool &amp; save
-          </div>
-
+        {/* Simple, Clean Center Content */}
+        <div className="om-fade-up" style={{ padding: "24px 0" }}>
           <h1
             style={{
               fontFamily: "'Outfit', sans-serif",
@@ -107,18 +101,16 @@ function Login() {
               lineHeight: 1.15,
               letterSpacing: "-0.7px",
               color: palette.text,
-              margin: "0 0 10px",
+              margin: "0 0 8px",
             }}
           >
-            Midnight Maggi or morning chai —{" "}
-            <span style={{ color: palette.accentText }}>split the delivery.</span>
+            Group orders,{" "}
+            <span style={{ color: palette.accentText }}>zero wasted fees.</span>
           </h1>
-
-          <p style={{ fontSize: 14, color: palette.textMuted, lineHeight: 1.6, margin: "0 0 24px" }}>
-            Team up with hostelmates on Instamart, Zepto, Blinkit &amp; more. Hit the minimum cart together, pay ₹0 delivery.
+          <p style={{ fontSize: 14, color: palette.textMuted, margin: "0 0 24px", lineHeight: 1.55 }}>
+            Pool carts with your hostelmates and save on delivery.
           </p>
 
-          {/* Sign-In Card */}
           <form
             onSubmit={handleSendOTP}
             style={{
@@ -130,20 +122,17 @@ function Login() {
             }}
           >
             <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 18, fontWeight: 700, color: palette.text, marginBottom: 4 }}>
-              Sign in to your hostel
+              Sign in
             </div>
             <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 16 }}>
-              We'll send a 4-digit OTP to verify you.
+              Enter your email to get a 4-digit OTP.
             </div>
 
-            <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: palette.textMuted, marginBottom: 6 }}>
-              Email Address
-            </label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@nitjsr.ac.in"
+              placeholder="Email address"
               style={{
                 width: "100%",
                 boxSizing: "border-box",
@@ -167,6 +156,7 @@ function Login() {
             <button
               type="submit"
               disabled={sending}
+              className="om-tap"
               style={{
                 width: "100%",
                 padding: "13px 16px",
@@ -187,21 +177,12 @@ function Login() {
               <span>{sending ? "Sending OTP..." : "Send OTP"}</span>
               {!sending && <ArrowRight size={17} />}
             </button>
-
-            <div style={{ display: "flex", justifyContent: "center", gap: 14, marginTop: 16, flexWrap: "wrap", fontSize: 12, color: palette.textMuted }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <ShieldCheck size={14} color={palette.accentText} /> OTP verified
-              </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <Sparkles size={14} color={palette.amber} /> Hostel-only rooms
-              </span>
-            </div>
           </form>
         </div>
 
         {/* Footer */}
         <div style={{ textAlign: "center", fontSize: 12, color: palette.textMuted }}>
-          Built for campus life · <strong style={{ color: palette.text }}>Ashutosh Singh</strong> (NIT Jamshedpur)
+          <strong style={{ color: palette.accentText }}>OrderMate</strong> · Created by Ashutosh Singh (NIT Jamshedpur)
         </div>
       </div>
     </div>

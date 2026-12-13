@@ -14,23 +14,28 @@ function ActiveOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [segment, setSegment] = useState("all"); // all | mine | open
+  const [segment, setSegment] = useState("all");
   const [showProfile, setShowProfile] = useState(false);
-  const [requestedIds, setRequestedIds] = useState(
-    () => JSON.parse(localStorage.getItem("requestedIds") || "[]")
-  );
+  const [requestedIds, setRequestedIds] = useState(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("requestedIds") || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [time, setTime] = useState(Date.now());
   const [toast, setToast] = useState(null);
   const navigate = useNavigate();
   const { notify } = useTabNotifications();
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
 
   const getUser = () => {
     try {
       const raw = localStorage.getItem("user");
       if (!raw || raw === "undefined" || raw === "null") return {};
       const p = JSON.parse(raw);
-      return p._id ? p : p.user || p;
+      return p?._id ? p : p?.user || {};
     } catch {
       return {};
     }
@@ -50,7 +55,7 @@ function ActiveOrders() {
   const fetchOrders = async () => {
     try {
       const res = await API.get("/orders");
-      const fetchedOrders = res.data || [];
+      const fetchedOrders = Array.isArray(res.data) ? res.data : [];
       setOrders(fetchedOrders);
       setLoading(false);
 
@@ -59,7 +64,7 @@ function ActiveOrders() {
           const order = fetchedOrders.find((o) => o._id === id);
           if (!order) return false;
           const alreadyIn = order.participants?.some(
-            (p) => String(p.userId?._id || p.userId) === String(user._id)
+            (p) => String(p.userId?._id || p.userId) === String(user?._id)
           );
           return !alreadyIn;
         })
@@ -83,7 +88,7 @@ function ActiveOrders() {
   }, []);
 
   useEffect(() => {
-    if (!user._id) return;
+    if (!user?._id) return;
     ensureSocketConnected();
     socket.emit("joinUserRoom");
 
@@ -106,7 +111,7 @@ function ActiveOrders() {
       socket.off("requestAccepted", handleAccepted);
       socket.off("requestDeclined", handleDeclined);
     };
-  }, [user._id]);
+  }, [user?._id]);
 
   const getTimeLeft = (expiresAt) => {
     const diff = new Date(expiresAt) - time;
@@ -118,11 +123,11 @@ function ActiveOrders() {
 
   const isParticipant = (order) =>
     order.participants?.some(
-      (p) => String(p.userId?._id || p.userId) === String(user._id)
+      (p) => String(p.userId?._id || p.userId) === String(user?._id)
     );
 
   const isAdmin = (order) =>
-    String(order.admin?._id || order.admin) === String(user._id);
+    String(order.admin?._id || order.admin) === String(user?._id);
 
   const handleJoin = async (orderId) => {
     try {
@@ -175,11 +180,29 @@ function ActiveOrders() {
         background: palette.bg,
         color: palette.text,
         fontFamily: "'Plus Jakarta Sans', sans-serif",
-        paddingBottom: 92,
+        paddingBottom: 100,
+        position: "relative",
       }}
     >
+      {/* Subtle top glow in dark mode */}
+      {isDark && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 240,
+            background: palette.heroGradient,
+            pointerEvents: "none",
+            zIndex: 0,
+          }}
+        />
+      )}
+
       {toast && (
         <div
+          className="om-pop"
           style={{
             position: "fixed",
             top: 16,
@@ -187,11 +210,11 @@ function ActiveOrders() {
             transform: "translateX(-50%)",
             zIndex: 9999,
             padding: "10px 18px",
-            borderRadius: 12,
+            borderRadius: 14,
             background: toast.type === "error" ? palette.danger : palette.accent,
             color: "#FFFFFF",
             fontSize: 13,
-            fontWeight: 500,
+            fontWeight: 600,
             boxShadow: palette.shadow,
             maxWidth: "88vw",
             textAlign: "center",
@@ -210,15 +233,15 @@ function ActiveOrders() {
         onLogout={handleLogout}
       />
 
-      <div style={{ maxWidth: 480, margin: "0 auto", padding: "18px 18px 20px" }}>
-        {/* Minimal Header */}
+      <div style={{ maxWidth: 480, margin: "0 auto", padding: "18px 18px 20px", position: "relative", zIndex: 2 }}>
+        {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>
-            <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 22, fontWeight: 800, letterSpacing: "-0.4px", color: palette.text }}>
-              Active Orders
+            <div style={{ fontSize: 11, fontWeight: 700, color: palette.accentText, letterSpacing: 0.4 }}>
+              🍜 ORDERMATE
             </div>
-            <div style={{ fontSize: 12, color: palette.textMuted, marginTop: 1 }}>
-              {filteredOrders.length} order{filteredOrders.length === 1 ? "" : "s"}
+            <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 23, fontWeight: 800, letterSpacing: "-0.4px", color: palette.text }}>
+              Active Orders
             </div>
           </div>
 
@@ -233,7 +256,7 @@ function ActiveOrders() {
           <Search
             size={15}
             color={palette.textMuted}
-            style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)" }}
+            style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)" }}
           />
           <input
             value={search}
@@ -242,8 +265,8 @@ function ActiveOrders() {
             style={{
               width: "100%",
               boxSizing: "border-box",
-              padding: "11px 14px 11px 38px",
-              borderRadius: 14,
+              padding: "11px 14px 11px 40px",
+              borderRadius: 15,
               border: `1px solid ${palette.border}`,
               background: palette.surface,
               color: palette.text,
@@ -253,14 +276,11 @@ function ActiveOrders() {
           />
         </div>
 
-        {/* 3 Clean Segment Tabs */}
+        {/* 3 Clean Segment Pills */}
         <div
           style={{
             display: "flex",
-            padding: 4,
-            borderRadius: 14,
-            background: palette.surfaceMuted,
-            border: `1px solid ${palette.border}`,
+            gap: 8,
             marginBottom: 18,
           }}
         >
@@ -274,16 +294,17 @@ function ActiveOrders() {
               <button
                 key={tab.id}
                 type="button"
+                className="om-tap"
                 onClick={() => setSegment(tab.id)}
                 style={{
                   flex: 1,
-                  padding: "8px 0",
-                  borderRadius: 10,
-                  border: "none",
-                  background: active ? palette.surface : "transparent",
-                  color: active ? palette.text : palette.textMuted,
+                  padding: "9px 0",
+                  borderRadius: 999,
+                  border: active ? "none" : `1px solid ${palette.border}`,
+                  background: active ? palette.accentDark : palette.surface,
+                  color: active ? "#FFFFFF" : palette.textMuted,
                   fontSize: 13,
-                  fontWeight: active ? 600 : 500,
+                  fontWeight: 700,
                   cursor: "pointer",
                   boxShadow: active ? palette.shadow : "none",
                 }}
@@ -301,7 +322,7 @@ function ActiveOrders() {
               <div
                 key={i}
                 style={{
-                  borderRadius: 18,
+                  borderRadius: 20,
                   padding: 18,
                   background: palette.surface,
                   border: `1px solid ${palette.border}`,
@@ -316,44 +337,47 @@ function ActiveOrders() {
           </div>
         ) : filteredOrders.length === 0 ? (
           <div
+            className="om-fade-up"
             style={{
               textAlign: "center",
-              padding: "44px 20px",
-              borderRadius: 20,
+              padding: "46px 22px",
+              borderRadius: 24,
               background: palette.surface,
               border: `1px solid ${palette.border}`,
+              boxShadow: palette.shadow,
               marginTop: 12,
             }}
           >
-            <div style={{ fontSize: 34, marginBottom: 10 }}>🛒</div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: palette.text }}>
+            <div style={{ fontSize: 38, marginBottom: 10 }}>🛒</div>
+            <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 18, fontWeight: 700, color: palette.text }}>
               {orders.length === 0 ? "No active orders yet" : "No matching orders"}
             </div>
-            <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 5, marginBottom: 18 }}>
+            <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 5, marginBottom: 20 }}>
               {orders.length === 0
                 ? "Start a group order and invite your hostelmates."
                 : "Try a different search or filter tab."}
             </div>
             <button
               type="button"
+              className="om-tap"
               onClick={() => (orders.length === 0 ? navigate("/create-order") : (setSearch(""), setSegment("all")))}
               style={{
-                padding: "11px 20px",
-                borderRadius: 12,
+                padding: "12px 22px",
+                borderRadius: 14,
                 border: "none",
                 background: palette.accent,
                 color: "#FFFFFF",
                 fontSize: 13,
-                fontWeight: 600,
+                fontWeight: 700,
                 cursor: "pointer",
               }}
             >
-              {orders.length === 0 ? "Create Order" : "Show All"}
+              {orders.length === 0 ? "+ Create Order" : "Show All"}
             </button>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {filteredOrders.map((order) => {
+          <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+            {filteredOrders.map((order, idx) => {
               const admin = isAdmin(order);
               const participant = isParticipant(order);
               const requested = requestedIds.includes(order._id);
@@ -396,17 +420,19 @@ function ActiveOrders() {
               return (
                 <div
                   key={order._id}
+                  className="om-fade-up"
                   style={{
+                    animationDelay: `${Math.min(idx, 5) * 0.05}s`,
                     background: palette.surface,
                     border: `1px solid ${palette.border}`,
-                    borderRadius: 18,
-                    padding: 16,
+                    borderRadius: 20,
+                    padding: 17,
                     boxShadow: palette.shadow,
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                     <div>
-                      <div style={{ fontSize: 16, fontWeight: 700, textTransform: "capitalize", color: palette.text }}>
+                      <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 17, fontWeight: 700, textTransform: "capitalize", color: palette.text }}>
                         {platformEmoji[order.platform?.toLowerCase()] || "🛒"} {order.platform}
                       </div>
                       <div style={{ fontSize: 12, color: palette.textMuted, marginTop: 2 }}>
@@ -415,38 +441,45 @@ function ActiveOrders() {
                     </div>
                     <span
                       style={{
-                        padding: "3px 9px",
-                        borderRadius: 20,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "4px 10px",
+                        borderRadius: 999,
                         fontSize: 11,
-                        fontWeight: 600,
+                        fontWeight: 700,
                         background: order.status === "closed" ? palette.surfaceMuted : palette.accentSoft,
                         color: order.status === "closed" ? palette.textMuted : palette.accentText,
                         textTransform: "capitalize",
                       }}
                     >
+                      {order.status !== "closed" && (
+                        <span className="om-live-dot" style={{ background: palette.accent, width: 6, height: 6 }} />
+                      )}
                       {order.status}
                     </span>
                   </div>
 
-                  <div style={{ height: 5, background: palette.surfaceMuted, borderRadius: 4, margin: "12px 0 8px", overflow: "hidden" }}>
+                  <div style={{ height: 6, background: palette.surfaceMuted, borderRadius: 6, margin: "13px 0 8px", overflow: "hidden" }}>
                     <div
                       style={{
                         height: "100%",
                         width: `${progress}%`,
                         background: palette.accent,
-                        borderRadius: 4,
+                        borderRadius: 6,
+                        transition: "width 0.4s ease",
                       }}
                     />
                   </div>
 
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 10 }}>
-                    <span style={{ color: palette.accentText, fontWeight: 600 }}>
+                    <span style={{ color: palette.accentText, fontWeight: 700 }}>
                       Need ₹{Math.max(0, (order.targetAmount || 0) - (order.currentAmount || 0))} more
                     </span>
                     <span style={{ color: palette.textMuted }}>Target ₹{order.targetAmount}</span>
                   </div>
 
-                  <div style={{ display: "flex", gap: 14, fontSize: 12, color: palette.textMuted, marginBottom: 12 }}>
+                  <div style={{ display: "flex", gap: 14, fontSize: 12, color: palette.textMuted, marginBottom: 13 }}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                       <Users size={13} /> {order.participants?.length || 0} joined
                     </span>
@@ -457,27 +490,26 @@ function ActiveOrders() {
 
                   <button
                     type="button"
+                    className="om-tap"
                     onClick={action}
                     disabled={disabled}
                     style={{
                       width: "100%",
-                      padding: "11px",
-                      borderRadius: 12,
+                      padding: "12px",
+                      borderRadius: 14,
                       border: variant === "muted" ? `1px solid ${palette.border}` : "none",
                       background:
                         variant === "primary"
-                          ? palette.accent
+                          ? palette.accentDark
                           : variant === "chat"
-                          ? palette.accentSoft
+                          ? palette.accent
                           : palette.surfaceMuted,
                       color:
-                        variant === "primary"
-                          ? "#FFFFFF"
-                          : variant === "chat"
-                          ? palette.accentText
-                          : palette.textMuted,
+                        variant === "muted"
+                          ? palette.textMuted
+                          : "#FFFFFF",
                       fontSize: 13,
-                      fontWeight: 600,
+                      fontWeight: 700,
                       cursor: disabled ? "not-allowed" : "pointer",
                       display: "flex",
                       alignItems: "center",

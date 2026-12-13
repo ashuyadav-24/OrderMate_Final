@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, Check, X } from "lucide-react";
 import { API } from "../../../api/api";
-import { socket } from "../../../socket";
+import { socket, ensureSocketConnected } from "../../../socket";
 import { useNavigate } from "react-router-dom";
+import { useTheme } from "../../../context/ThemeContext.jsx";
 
-function NotificationBell() {
+function NotificationBell({ onHero = false }) {
   const [requests, setRequests] = useState([]);
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const bellRef = useRef(null);
   const navigate = useNavigate();
+  const { palette, isDark } = useTheme();
 
   const showToast = (msg, type = "info") => {
     setToast({ msg, type });
@@ -19,24 +21,26 @@ function NotificationBell() {
   const fetchRequests = async () => {
     try {
       const res = await API.get("/requests/my-pending");
-      setRequests(res.data || []);
+      setRequests(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.log(err);
     }
   };
 
   useEffect(() => {
+    ensureSocketConnected();
     fetchRequests();
     const interval = setInterval(fetchRequests, 5000);
     return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
-    socket.on("newRequest", ({ name, userName }) => {
-      showToast(`📩 ${name} (@${userName}) wants to join!`, "info");
+    const handleNewReq = ({ name, userName }) => {
+      showToast(`${name} (@${userName}) wants to join`, "info");
       fetchRequests();
-    });
-    return () => socket.off("newRequest");
+    };
+    socket.on("newRequest", handleNewReq);
+    return () => socket.off("newRequest", handleNewReq);
   }, []);
 
   useEffect(() => {
@@ -54,8 +58,10 @@ function NotificationBell() {
       await API.patch(`/requests/${req._id}/accept`);
       fetchRequests();
       setOpen(false);
-      navigate(`/chat/${req.orderId._id}`);
-    } catch (err) {
+      if (req.orderId?._id) {
+        navigate(`/chat/${req.orderId._id}`);
+      }
+    } catch {
       showToast("Failed to accept", "error");
     }
   };
@@ -65,131 +71,187 @@ function NotificationBell() {
       await API.patch(`/requests/${req._id}/decline`);
       fetchRequests();
       showToast("Request declined");
-    } catch (err) {
+    } catch {
       showToast("Failed to decline", "error");
     }
   };
 
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700&family=DM+Sans:wght@400;500;600&display=swap');
-
-        .nb-btn {
-          padding: 10px; border-radius: 12px; border: none; cursor: pointer;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.08);
-          display: flex; align-items: center; justify-content: center;
-          transition: all 0.2s ease; position: relative;
-        }
-        .nb-btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(139,92,246,0.35); }
-        .nb-btn:active { transform: scale(0.95); }
-
-        .nb-badge {
-          position: absolute; top: -1px; right: -1px;
-          width: 16px; height: 16px; border-radius: 50%;
-          background: #ef4444; color: #fff;
-          font-size: 9px; font-weight: 700;
-          display: flex; align-items: center; justify-content: center;
-          font-family: 'DM Sans', sans-serif;
-        }
-
-        .nb-dropdown {
-          position: absolute; right: 0; top: calc(100% + 10px);
-          width: 288px;
-          background: rgba(10,10,18,0.97);
-          border: 1px solid rgba(139,92,246,0.2);
-          backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-          border-radius: 18px; padding: 16px; z-index: 500;
-          box-shadow: 0 24px 48px rgba(0,0,0,0.6);
-          font-family: 'DM Sans', sans-serif;
-        }
-        .nb-dropdown::before {
-          content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(167,139,250,0.4), transparent);
-        }
-        .nb-drop-title {
-          font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700;
-          color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px;
-        }
-        .nb-empty { font-size: 13px; color: '#374151'; }
-        .nb-req {
-          padding-bottom: 14px; margin-bottom: 14px;
-          border-bottom: 1px solid rgba(255,255,255,0.05);
-        }
-        .nb-req:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-        .nb-req-text { font-size: 13px; color: #cbd5e1; line-height: 1.5; }
-        .nb-platform { color: #a78bfa; font-weight: 600; }
-        .nb-btns { display: flex; gap: 8px; margin-top: 10px; }
-        .nb-accept {
-          flex: 1; padding: 8px; border-radius: 10px; border: none;
-          background: rgba(5,150,105,0.18); color: #34d399;
-          border: 1px solid rgba(52,211,153,0.2);
-          font-size: 12px; font-weight: 600; cursor: pointer;
-          font-family: 'DM Sans', sans-serif; transition: all 0.2s ease;
-        }
-        .nb-accept:hover { background: rgba(5,150,105,0.3); }
-        .nb-decline {
-          flex: 1; padding: 8px; border-radius: 10px; border: none;
-          background: rgba(220,38,38,0.12); color: #f87171;
-          border: 1px solid rgba(248,113,113,0.18);
-          font-size: 12px; font-weight: 600; cursor: pointer;
-          font-family: 'DM Sans', sans-serif; transition: all 0.2s ease;
-        }
-        .nb-decline:hover { background: rgba(220,38,38,0.22); }
-
-        .nb-toast {
-          position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-          z-index: 9999; padding: 12px 22px; border-radius: 12px;
-          font-size: 13px; font-weight: 500; color: #fff;
-          font-family: 'DM Sans', sans-serif;
-          max-width: 300px; text-align: center;
-          box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-          animation: nbSlide 0.3s ease;
-        }
-        @keyframes nbSlide {
-          from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
-          to { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-      `}</style>
-
       {toast && (
-        <div className="nb-toast" style={{
-          background: toast.type === 'error'
-            ? 'linear-gradient(135deg,#dc2626,#b91c1c)'
-            : 'linear-gradient(135deg,#7c3aed,#4f46e5)'
-        }}>
+        <div
+          className="om-pop"
+          style={{
+            position: "fixed",
+            top: 16,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 9999,
+            padding: "10px 18px",
+            borderRadius: 14,
+            background: toast.type === "error" ? palette.danger : palette.accent,
+            color: "#FFFFFF",
+            fontSize: 13,
+            fontWeight: 600,
+            boxShadow: palette.shadow,
+            maxWidth: "88vw",
+            textAlign: "center",
+          }}
+        >
           {toast.msg}
         </div>
       )}
 
-      <div ref={bellRef} style={{ position: 'relative' }}>
-        <button onClick={() => setOpen(!open)} className="nb-btn">
-          <Bell size={20} color="#a78bfa" />
+      <div ref={bellRef} style={{ position: "relative" }}>
+        <button
+          type="button"
+          className="om-tap"
+          onClick={() => setOpen(!open)}
+          title="Join Requests"
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: "50%",
+            border: onHero
+              ? "1px solid rgba(255,255,255,0.28)"
+              : `1px solid ${palette.border}`,
+            background: onHero
+              ? "rgba(255,255,255,0.16)"
+              : palette.surface,
+            backdropFilter: "blur(12px)",
+            color: onHero ? "#FFFFFF" : palette.text,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+            position: "relative",
+          }}
+        >
+          <Bell size={17} />
           {requests.length > 0 && (
-            <span className="nb-badge">{requests.length}</span>
+            <span
+              style={{
+                position: "absolute",
+                top: -2,
+                right: -2,
+                width: 17,
+                height: 17,
+                borderRadius: "50%",
+                background: "#EF4444",
+                color: "#FFFFFF",
+                fontSize: 10,
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: `2px solid ${isDark ? "#0D0B10" : "#FFFFFF"}`,
+              }}
+            >
+              {requests.length}
+            </span>
           )}
         </button>
 
         {open && (
-          <div className="nb-dropdown">
-            <div className="nb-drop-title">Join Requests</div>
+          <div
+            className="om-pop"
+            style={{
+              position: "absolute",
+              right: 0,
+              top: "calc(100% + 10px)",
+              width: 290,
+              background: palette.surface,
+              border: `1px solid ${palette.border}`,
+              borderRadius: 20,
+              padding: 16,
+              zIndex: 500,
+              boxShadow: isDark
+                ? "0 20px 50px rgba(0,0,0,0.65)"
+                : "0 18px 42px rgba(23,21,19,0.14)",
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: 14, fontWeight: 700, color: palette.text }}>
+                Join Requests
+              </span>
+              {requests.length > 0 && (
+                <span style={{ fontSize: 11, fontWeight: 700, color: palette.accentText, background: palette.accentSoft, padding: "2px 8px", borderRadius: 999 }}>
+                  {requests.length} new
+                </span>
+              )}
+            </div>
+
             {requests.length === 0 ? (
-              <p style={{ fontSize: 13, color: '#374151' }}>No pending requests</p>
+              <p style={{ fontSize: 13, color: palette.textMuted, margin: 0, padding: "8px 0" }}>
+                No pending requests right now.
+              </p>
             ) : (
-              requests.map((req) => (
-                <div key={req._id} className="nb-req">
-                  <div className="nb-req-text">
-                    <strong style={{ color: '#e2e8f0' }}>{req.userId?.name}</strong>
-                    {" "}wants to join{" "}
-                    <span className="nb-platform capitalize">{req.orderId?.platform}</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {requests.map((req, idx) => (
+                  <div
+                    key={req._id}
+                    style={{
+                      paddingBottom: idx < requests.length - 1 ? 12 : 0,
+                      borderBottom: idx < requests.length - 1 ? `1px solid ${palette.border}` : "none",
+                    }}
+                  >
+                    <div style={{ fontSize: 13, color: palette.text, lineHeight: 1.45 }}>
+                      <strong>{req.userId?.name || "Someone"}</strong>{" "}
+                      <span style={{ color: palette.textMuted }}>wants to join</span>{" "}
+                      <span style={{ color: palette.accentText, fontWeight: 700, textTransform: "capitalize" }}>
+                        {req.orderId?.platform}
+                      </span>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, marginTop: 9 }}>
+                      <button
+                        type="button"
+                        className="om-tap"
+                        onClick={() => handleAccept(req)}
+                        style={{
+                          flex: 1,
+                          padding: "8px",
+                          borderRadius: 11,
+                          border: "none",
+                          background: palette.accent,
+                          color: "#FFFFFF",
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <Check size={13} /> Accept
+                      </button>
+                      <button
+                        type="button"
+                        className="om-tap"
+                        onClick={() => handleDecline(req)}
+                        style={{
+                          flex: 1,
+                          padding: "8px",
+                          borderRadius: 11,
+                          border: `1px solid ${palette.border}`,
+                          background: palette.surfaceMuted,
+                          color: palette.textMuted,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <X size={13} /> Decline
+                      </button>
+                    </div>
                   </div>
-                  <div className="nb-btns">
-                    <button onClick={() => handleAccept(req)} className="nb-accept">✓ Accept</button>
-                    <button onClick={() => handleDecline(req)} className="nb-decline">✕ Decline</button>
-                  </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
         )}

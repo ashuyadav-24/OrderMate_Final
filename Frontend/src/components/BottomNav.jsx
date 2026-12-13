@@ -5,7 +5,7 @@ import { useTheme } from "../context/ThemeContext.jsx";
 function BottomNav({ onOpenProfile }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
 
   const items = [
     { id: "home", label: "Home", icon: Home, path: "/home" },
@@ -25,22 +25,26 @@ function BottomNav({ onOpenProfile }) {
         display: "flex",
         justifyContent: "center",
         pointerEvents: "none",
-        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        padding: "0 16px calc(12px + env(safe-area-inset-bottom, 0px))",
       }}
     >
       <nav
         style={{
           pointerEvents: "auto",
           width: "100%",
-          maxWidth: 480,
+          maxWidth: 448,
           background: palette.navBg,
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          borderTop: `1px solid ${palette.border}`,
+          backdropFilter: "blur(22px)",
+          WebkitBackdropFilter: "blur(22px)",
+          border: `1px solid ${palette.border}`,
+          borderRadius: 26,
+          boxShadow: isDark
+            ? "0 14px 36px rgba(0, 0, 0, 0.55)"
+            : "0 12px 32px rgba(23, 21, 19, 0.10)",
           display: "flex",
           justifyContent: "space-around",
           alignItems: "center",
-          padding: "8px 10px 10px",
+          padding: "7px 8px",
         }}
       >
         {items.map((item) => {
@@ -50,35 +54,35 @@ function BottomNav({ onOpenProfile }) {
             <button
               key={item.id}
               type="button"
+              className="om-tap"
               onClick={() => (item.action ? item.action() : navigate(item.path))}
               style={{
                 flex: 1,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 3,
-                padding: "6px 0",
+                gap: 2,
+                padding: "7px 4px",
+                borderRadius: 18,
                 border: "none",
-                background: "transparent",
-                color: active ? palette.accentText : palette.textMuted,
+                background: active
+                  ? isDark
+                    ? palette.accentSoft
+                    : palette.accentDark
+                  : "transparent",
+                color: active
+                  ? isDark
+                    ? palette.accentText
+                    : "#FFFFFF"
+                  : palette.textMuted,
                 cursor: "pointer",
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
                 fontSize: 11,
-                fontWeight: active ? 600 : 500,
+                fontWeight: active ? 700 : 500,
+                transition: "all 0.2s ease",
               }}
             >
-              <div
-                style={{
-                  padding: "4px 14px",
-                  borderRadius: 12,
-                  background: active ? palette.accentSoft : "transparent",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon size={20} strokeWidth={active ? 2.3 : 1.9} />
-              </div>
+              <Icon size={19} strokeWidth={active ? 2.4 : 1.9} />
               <span>{item.label}</span>
             </button>
           );

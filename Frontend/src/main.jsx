@@ -13,15 +13,18 @@ import ChatRoom from "./components/pages/ChatRoom/ChatRoom.jsx";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <Login />,
+    errorElement: <ErrorBoundary />,
   },
   {
     path: "/otp",
     element: <OTP />,
+    errorElement: <ErrorBoundary />,
   },
   {
     path: "/createAccount",
@@ -30,6 +33,7 @@ const router = createBrowserRouter([
         <CreateAccount />
       </ProtectedRoute>
     ),
+    errorElement: <ErrorBoundary />,
   },
   {
     path: "/home",
@@ -38,6 +42,7 @@ const router = createBrowserRouter([
         <Home />
       </ProtectedRoute>
     ),
+    errorElement: <ErrorBoundary />,
   },
   {
   path: "/create-order",
@@ -46,6 +51,7 @@ const router = createBrowserRouter([
       <CreateOrder />
     </ProtectedRoute>
   ),
+  errorElement: <ErrorBoundary />,
 },
 {
   path: "/active-orders",
@@ -54,6 +60,7 @@ const router = createBrowserRouter([
       <ActiveOrders />
     </ProtectedRoute>
   ),
+  errorElement: <ErrorBoundary />,
 },
 {
   path: "/chat/:orderId",
@@ -62,6 +69,7 @@ const router = createBrowserRouter([
       <ChatRoom />
     </ProtectedRoute>
   ),
+  errorElement: <ErrorBoundary />,
 },
 ]);
 

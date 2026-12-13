@@ -1,20 +1,21 @@
 import { useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { API } from "../../../api/api.js";
 import { socket, ensureSocketConnected } from "../../../socket";
-import { Bell, Plus, ShoppingBag, ChevronRight, MessageCircle } from "lucide-react";
+import { Plus, ShoppingBag, ChevronRight, MessageCircle } from "lucide-react";
 import { usePushNotifications } from "../../../hooks/usePushNotifications";
 import { useTabNotifications } from "../../../hooks/useTabNotifications";
 import { useTheme } from "../../../context/ThemeContext.jsx";
 import ThemeToggle from "../../ThemeToggle.jsx";
 import BottomNav from "../../BottomNav.jsx";
 import ProfileModal from "../../ProfileModal.jsx";
+import NotificationBell from "../NotificationBell/NotificationBell.jsx";
 
 function Home() {
   const navigate = useNavigate();
   usePushNotifications();
   const { notify } = useTabNotifications();
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
 
   const getStoredUser = () => {
     try {
@@ -28,12 +29,9 @@ function Home() {
   };
 
   const [user, setUser] = useState(getStoredUser);
-  const [requests, setRequests] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [showBell, setShowBell] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [toast, setToast] = useState(null);
-  const bellRef = useRef(null);
 
   const showToast = (msg, type = "info") => {
     setToast({ msg, type });
@@ -50,19 +48,10 @@ function Home() {
     }
   };
 
-  const fetchRequests = async () => {
-    try {
-      const res = await API.get("/requests/my-pending");
-      setRequests(res.data || []);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
   const fetchOrders = async () => {
     try {
       const res = await API.get("/orders");
-      setOrders(res.data || []);
+      setOrders(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.log(err);
     }
@@ -71,12 +60,8 @@ function Home() {
   useEffect(() => {
     ensureSocketConnected();
     fetchUser();
-    fetchRequests();
     fetchOrders();
-    const interval = setInterval(() => {
-      fetchRequests();
-      fetchOrders();
-    }, 4500);
+    const interval = setInterval(fetchOrders, 4500);
     return () => clearInterval(interval);
   }, []);
 
@@ -91,41 +76,10 @@ function Home() {
     const handleNewRequest = (data) => {
       showToast(`${data.name} wants to join your order`, "info");
       notify("New join request!");
-      fetchRequests();
     };
     socket.on("newRequest", handleNewRequest);
     return () => socket.off("newRequest");
   }, []);
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (bellRef.current && !bellRef.current.contains(e.target)) {
-        setShowBell(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const handleAccept = async (id, orderId) => {
-    try {
-      await API.patch(`/requests/${id}/accept`);
-      fetchRequests();
-      navigate(`/chat/${orderId}`);
-    } catch {
-      showToast("Failed to accept request", "error");
-    }
-  };
-
-  const handleDecline = async (id) => {
-    try {
-      await API.patch(`/requests/${id}/decline`);
-      fetchRequests();
-      showToast("Request declined", "info");
-    } catch {
-      showToast("Failed to decline request", "error");
-    }
-  };
 
   const handleLogout = () => {
     localStorage.clear();
@@ -136,7 +90,7 @@ function Home() {
   if (!user) {
     return (
       <div style={{ minHeight: "100dvh", background: palette.bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <p style={{ color: palette.textMuted, fontSize: 14 }}>Loading...</p>
+        <p style={{ color: palette.textMuted, fontSize: 14 }}>Loading OrderMate...</p>
       </div>
     );
   }
@@ -165,12 +119,13 @@ function Home() {
         background: palette.bg,
         color: palette.text,
         fontFamily: "'Plus Jakarta Sans', sans-serif",
-        paddingBottom: 92,
+        paddingBottom: 100,
+        position: "relative",
       }}
     >
-
       {toast && (
         <div
+          className="om-pop"
           style={{
             position: "fixed",
             top: 16,
@@ -178,11 +133,11 @@ function Home() {
             transform: "translateX(-50%)",
             zIndex: 9999,
             padding: "10px 18px",
-            borderRadius: 12,
+            borderRadius: 14,
             background: toast.type === "error" ? palette.danger : palette.accent,
             color: "#FFFFFF",
             fontSize: 13,
-            fontWeight: 500,
+            fontWeight: 600,
             boxShadow: palette.shadow,
             maxWidth: "88vw",
             textAlign: "center",
@@ -201,283 +156,249 @@ function Home() {
         onLogout={handleLogout}
       />
 
-      {/* Mobile-first centered shell */}
-      <div style={{ maxWidth: 480, margin: "0 auto", padding: "18px 18px 20px" }}>
-        {/* Minimal Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 18 }}>🍜</span>
-            <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: 20, fontWeight: 800, letterSpacing: "-0.4px", color: palette.text }}>
-              OrderMate
-            </span>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <ThemeToggle />
-            <div ref={bellRef} style={{ position: "relative" }}>
-              <button
-                type="button"
-                onClick={() => setShowBell(!showBell)}
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  border: `1px solid ${palette.border}`,
-                  background: palette.surface,
-                  color: palette.text,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  position: "relative",
-                }}
-                title="Join Requests"
-              >
-                <Bell size={17} />
-                {requests.length > 0 && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      top: -3,
-                      right: -3,
-                      width: 17,
-                      height: 17,
-                      borderRadius: "50%",
-                      background: palette.danger,
-                      color: "#fff",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {requests.length}
-                  </span>
-                )}
-              </button>
-
-              {showBell && (
-                <div
-                  style={{
-                    position: "absolute",
-                    right: 0,
-                    top: "calc(100% + 8px)",
-                    width: 280,
-                    background: palette.surface,
-                    border: `1px solid ${palette.border}`,
-                    borderRadius: 16,
-                    padding: 14,
-                    zIndex: 100,
-                    boxShadow: "0 16px 40px rgba(0,0,0,0.16)",
-                  }}
-                >
-                  <div style={{ fontSize: 12, fontWeight: 700, color: palette.textMuted, marginBottom: 10 }}>
-                    Join Requests
-                  </div>
-                  {requests.length === 0 ? (
-                    <p style={{ fontSize: 13, color: palette.textMuted, margin: 0 }}>No pending requests</p>
-                  ) : (
-                    requests.map((req) => (
-                      <div key={req._id} style={{ paddingBottom: 10, marginBottom: 10, borderBottom: `1px solid ${palette.border}` }}>
-                        <div style={{ fontSize: 13, color: palette.text }}>
-                          <strong>{req.userId?.name}</strong> → {req.orderId?.platform}
-                        </div>
-                        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                          <button
-                            onClick={() => handleAccept(req._id, req.orderId._id)}
-                            style={{
-                              flex: 1, padding: "7px", borderRadius: 9, border: "none",
-                              background: palette.accent, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer",
-                            }}
-                          >
-                            Accept
-                          </button>
-                          <button
-                            onClick={() => handleDecline(req._id)}
-                            style={{
-                              flex: 1, padding: "7px", borderRadius: 9, border: `1px solid ${palette.border}`,
-                              background: palette.surfaceMuted, color: palette.textMuted, fontSize: 12, fontWeight: 600, cursor: "pointer",
-                            }}
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Calm Greeting Card */}
+      {/* Mobile-first shell */}
+      <div style={{ maxWidth: 480, margin: "0 auto", position: "relative" }}>
+        {/* Gradient Hero Header (inspired by warm ember + editorial contrast) */}
         <div
           style={{
-            background: palette.surface,
-            border: `1px solid ${palette.border}`,
-            borderRadius: 20,
-            padding: "20px",
-            marginBottom: 16,
-            boxShadow: palette.shadow,
+            background: palette.heroGradient,
+            padding: "18px 18px 26px",
+            borderRadius: isDark ? 0 : "0 0 28px 28px",
+            color: isDark ? palette.text : "#FFFFFF",
+            marginBottom: 18,
           }}
         >
-          <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px", color: palette.text }}>
-            Hey, {user.name?.split(" ")[0] || "there"} 👋
-          </div>
-          <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 4 }}>
-            {user.hostelName ? `🏠 ${user.hostelName} · ` : ""}
-            {user.collegeName || "Late-night snack or chai run"}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              gap: 10,
-              marginTop: 16,
-              paddingTop: 14,
-              borderTop: `1px solid ${palette.border}`,
-            }}
-          >
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 18, fontWeight: 700, color: palette.accentText }}>{liveOrders.length}</div>
-              <div style={{ fontSize: 12, color: palette.textMuted }}>Open orders</div>
-            </div>
-            <div style={{ width: 1, background: palette.border }} />
-            <div style={{ flex: 1, paddingLeft: 6 }}>
-              <div style={{ fontSize: 18, fontWeight: 700, color: palette.text }}>{myChats.length}</div>
-              <div style={{ fontSize: 12, color: palette.textMuted }}>Active chats</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Two Clean Primary Actions */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 22 }}>
-          <button
-            type="button"
-            onClick={() => navigate("/create-order")}
-            style={{
-              width: "100%",
-              padding: "16px 18px",
-              borderRadius: 18,
-              border: "none",
-              background: palette.accent,
-              color: "#FFFFFF",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              cursor: "pointer",
-              textAlign: "left",
-              boxShadow: palette.shadow,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {/* Top Bar */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div
                 style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
-                  background: "rgba(255,255,255,0.18)",
+                  width: 34,
+                  height: 34,
+                  borderRadius: 11,
+                  background: "rgba(255,255,255,0.2)",
+                  backdropFilter: "blur(10px)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
+                  fontSize: 17,
                 }}
               >
-                <Plus size={20} />
+                🍜
               </div>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>Start a Group Order</div>
-                <div style={{ fontSize: 12, opacity: 0.88, marginTop: 2 }}>Pool carts & split delivery fees</div>
-              </div>
+              <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: 19, fontWeight: 800, letterSpacing: "-0.3px", color: "#FFFFFF" }}>
+                OrderMate
+              </span>
             </div>
-            <ChevronRight size={18} />
-          </button>
 
-          <button
-            type="button"
-            onClick={() => navigate("/active-orders")}
-            style={{
-              width: "100%",
-              padding: "16px 18px",
-              borderRadius: 18,
-              border: `1px solid ${palette.border}`,
-              background: palette.surface,
-              color: palette.text,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              cursor: "pointer",
-              textAlign: "left",
-              boxShadow: palette.shadow,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <ThemeToggle />
+              <NotificationBell onHero={true} />
+            </div>
+          </div>
+
+          {/* Greeting */}
+          <div className="om-fade-up">
+            <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 4 }}>
+              {user.hostelName ? `🏠 Hostel ${user.hostelName} · ` : ""}
+              {user.collegeName || "NIT Jamshedpur"}
+            </div>
+            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 28, fontWeight: 800, margin: 0, letterSpacing: "-0.6px", color: "#FFFFFF" }}>
+              Hey, {user.name?.split(" ")[0] || "there"} 👋
+            </h1>
+
+            {/* Frosted Live Pills */}
+            <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
               <div
                 style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
-                  background: palette.accentSoft,
-                  color: palette.accentText,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  flex: 1,
+                  background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.18)",
+                  backdropFilter: "blur(14px)",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                  borderRadius: 16,
+                  padding: "11px 14px",
                 }}
               >
-                <ShoppingBag size={19} />
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "rgba(255,255,255,0.85)" }}>
+                  <span className="om-live-dot" style={{ background: "#4ADE80" }} />
+                  Open Orders
+                </div>
+                <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 22, fontWeight: 800, color: "#FFFFFF", marginTop: 2 }}>
+                  {liveOrders.length}
+                </div>
               </div>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>Browse Active Orders</div>
-                <div style={{ fontSize: 12, color: palette.textMuted, marginTop: 2 }}>
-                  {liveOrders.length > 0 ? `${liveOrders.length} ongoing in your hostel` : "See ongoing hostel carts"}
+
+              <div
+                style={{
+                  flex: 1,
+                  background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.18)",
+                  backdropFilter: "blur(14px)",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                  borderRadius: 16,
+                  padding: "11px 14px",
+                }}
+              >
+                <div style={{ fontSize: 11, color: "rgba(255,255,255,0.85)" }}>Active Chats</div>
+                <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 22, fontWeight: 800, color: "#FFFFFF", marginTop: 2 }}>
+                  {myChats.length}
                 </div>
               </div>
             </div>
-            <ChevronRight size={18} color={palette.textMuted} />
-          </button>
+          </div>
         </div>
 
-        {/* Active Chats (only shown if user has any) */}
-        {myChats.length > 0 && (
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: palette.textMuted, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 10 }}>
-              Your Active Chats
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {myChats.slice(0, 3).map((order) => (
-                <button
-                  key={order._id}
-                  type="button"
-                  onClick={() => navigate(`/chat/${order._id}`)}
+        {/* Main Content */}
+        <div style={{ padding: "0 18px" }}>
+          {/* Primary Actions */}
+          <div className="om-fade-up om-delay-1" style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 22 }}>
+            <button
+              type="button"
+              className="om-tap"
+              onClick={() => navigate("/create-order")}
+              style={{
+                width: "100%",
+                padding: "17px 18px",
+                borderRadius: 20,
+                border: "none",
+                background: palette.accentDark,
+                color: "#FFFFFF",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                cursor: "pointer",
+                textAlign: "left",
+                boxShadow: palette.shadow,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 13 }}>
+                <div
                   style={{
-                    width: "100%",
-                    padding: "13px 15px",
-                    borderRadius: 16,
-                    border: `1px solid ${palette.border}`,
-                    background: palette.surface,
-                    color: palette.text,
+                    width: 42,
+                    height: 42,
+                    borderRadius: 14,
+                    background: "rgba(255,255,255,0.16)",
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "space-between",
-                    cursor: "pointer",
+                    justifyContent: "center",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span style={{ fontSize: 18 }}>{platformEmoji[order.platform?.toLowerCase()] || "🛒"}</span>
-                    <div style={{ textAlign: "left" }}>
-                      <div style={{ fontSize: 14, fontWeight: 600, textTransform: "capitalize" }}>{order.platform}</div>
-                      <div style={{ fontSize: 12, color: palette.textMuted }}>Hostel {order.hostel}</div>
+                  <Plus size={20} />
+                </div>
+                <div>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 16, fontWeight: 700 }}>
+                    Start a Group Order
+                  </div>
+                  <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>
+                    Pool carts &amp; skip delivery fees
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={18} />
+            </button>
+
+            <button
+              type="button"
+              className="om-tap"
+              onClick={() => navigate("/active-orders")}
+              style={{
+                width: "100%",
+                padding: "17px 18px",
+                borderRadius: 20,
+                border: `1px solid ${palette.border}`,
+                background: palette.surfaceGlass,
+                backdropFilter: "blur(14px)",
+                color: palette.text,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                cursor: "pointer",
+                textAlign: "left",
+                boxShadow: palette.shadow,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 13 }}>
+                <div
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 14,
+                    background: palette.accentSoft,
+                    color: palette.accentText,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <ShoppingBag size={19} />
+                </div>
+                <div>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 16, fontWeight: 700 }}>
+                    Browse Active Orders
+                  </div>
+                  <div style={{ fontSize: 12, color: palette.textMuted, marginTop: 2 }}>
+                    {liveOrders.length > 0 ? `${liveOrders.length} live in your hostel` : "Check ongoing hostel carts"}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={18} color={palette.textMuted} />
+            </button>
+          </div>
+
+          {/* Active Chats */}
+          {myChats.length > 0 && (
+            <div className="om-fade-up om-delay-2" style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: palette.textMuted, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 10 }}>
+                Your Active Chats
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+                {myChats.slice(0, 3).map((order) => (
+                  <button
+                    key={order._id}
+                    type="button"
+                    className="om-tap"
+                    onClick={() => navigate(`/chat/${order._id}`)}
+                    style={{
+                      width: "100%",
+                      padding: "14px 16px",
+                      borderRadius: 18,
+                      border: `1px solid ${palette.border}`,
+                      background: palette.surface,
+                      color: palette.text,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      cursor: "pointer",
+                      boxShadow: palette.shadow,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                      <span style={{ fontSize: 20 }}>{platformEmoji[order.platform?.toLowerCase()] || "🛒"}</span>
+                      <div style={{ textAlign: "left" }}>
+                        <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 15, fontWeight: 700, textTransform: "capitalize" }}>
+                          {order.platform}
+                        </div>
+                        <div style={{ fontSize: 12, color: palette.textMuted }}>Hostel {order.hostel}</div>
+                      </div>
                     </div>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, color: palette.accentText, fontSize: 12, fontWeight: 600 }}>
-                    <MessageCircle size={15} /> Open
-                  </div>
-                </button>
-              ))}
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, color: palette.accentText, fontSize: 12, fontWeight: 700, background: palette.accentSoft, padding: "6px 11px", borderRadius: 999 }}>
+                      <MessageCircle size={14} /> Open
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Brand Footer */}
+          <div className="om-fade-up om-delay-3" style={{ textAlign: "center", padding: "14px 0 8px" }}>
+            <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: 15, color: palette.accentText }}>
+              OrderMate
+            </div>
+            <div style={{ fontSize: 11, color: palette.textMuted, marginTop: 2 }}>
+              Order together. Save together.
             </div>
           </div>
-        )}
+        </div>
       </div>
 
       <BottomNav onOpenProfile={() => setShowProfile(true)} />
