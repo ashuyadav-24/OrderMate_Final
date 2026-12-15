@@ -10,6 +10,7 @@ import ThemeToggle from "../../ThemeToggle.jsx";
 import BottomNav from "../../BottomNav.jsx";
 import ProfileModal from "../../ProfileModal.jsx";
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
+import BrandLogo from "../../BrandLogo.jsx";
 
 function Home() {
   const navigate = useNavigate();
@@ -170,22 +171,8 @@ function Home() {
         >
           {/* Top Bar */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 11,
-                  background: "rgba(255,255,255,0.2)",
-                  backdropFilter: "blur(10px)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 17,
-                }}
-              >
-                🍜
-              </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+              <BrandLogo size={34} onHero={true} />
               <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: 19, fontWeight: 800, letterSpacing: "-0.3px", color: "#FFFFFF" }}>
                 OrderMate
               </span>
@@ -204,7 +191,7 @@ function Home() {
               {user.collegeName || "NIT Jamshedpur"}
             </div>
             <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 28, fontWeight: 800, margin: 0, letterSpacing: "-0.6px", color: "#FFFFFF" }}>
-              Hey, {user.name?.split(" ")[0] || "there"} 👋
+              Hey, {user.name?.split(" ")[0] || "there"}
             </h1>
 
             {/* Frosted Live Pills */}
@@ -374,10 +361,12 @@ function Home() {
                     <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
                       <span style={{ fontSize: 20 }}>{platformEmoji[order.platform?.toLowerCase()] || "🛒"}</span>
                       <div style={{ textAlign: "left" }}>
-                        <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 15, fontWeight: 700, textTransform: "capitalize" }}>
-                          {order.platform}
+                        <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 15, fontWeight: 700 }}>
+                          {order.admin?.name || order.admin?.userName || "Host"}&apos;s Chatroom
                         </div>
-                        <div style={{ fontSize: 12, color: palette.textMuted }}>Hostel {order.hostel}</div>
+                        <div style={{ fontSize: 12, color: palette.textMuted, textTransform: "capitalize" }}>
+                          {order.platform} · Hostel {order.hostel}
+                        </div>
                       </div>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 5, color: palette.accentText, fontSize: 12, fontWeight: 700, background: palette.accentSoft, padding: "6px 11px", borderRadius: 999 }}>

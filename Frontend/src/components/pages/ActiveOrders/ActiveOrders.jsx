@@ -8,7 +8,8 @@ import { useTheme } from "../../../context/ThemeContext.jsx";
 import ThemeToggle from "../../ThemeToggle.jsx";
 import BottomNav from "../../BottomNav.jsx";
 import ProfileModal from "../../ProfileModal.jsx";
-import { Search, Users, Clock, MessageCircle } from "lucide-react";
+import BrandLogo from "../../BrandLogo.jsx";
+import { Search, Users, Clock, MessageCircle, ShoppingBag } from "lucide-react";
 
 function ActiveOrders() {
   const [orders, setOrders] = useState([]);
@@ -237,8 +238,11 @@ function ActiveOrders() {
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: palette.accentText, letterSpacing: 0.4 }}>
-              🍜 ORDERMATE
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
+              <BrandLogo size={18} />
+              <span style={{ fontSize: 11, fontWeight: 700, color: palette.accentText, letterSpacing: 0.5 }}>
+                ORDERMATE
+              </span>
             </div>
             <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 23, fontWeight: 800, letterSpacing: "-0.4px", color: palette.text }}>
               Active Orders
@@ -348,7 +352,13 @@ function ActiveOrders() {
               marginTop: 12,
             }}
           >
-            <div style={{ fontSize: 38, marginBottom: 10 }}>🛒</div>
+            <div style={{
+              width: 48, height: 48, borderRadius: 16, background: palette.accentSoft,
+              color: palette.accentText, display: "flex", alignItems: "center", justifyContent: "center",
+              margin: "0 auto 12px",
+            }}>
+              <ShoppingBag size={22} />
+            </div>
             <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 18, fontWeight: 700, color: palette.text }}>
               {orders.length === 0 ? "No active orders yet" : "No matching orders"}
             </div>

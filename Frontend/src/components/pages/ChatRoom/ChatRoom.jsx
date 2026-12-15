@@ -317,6 +317,7 @@ function ChatRoom() {
 
   const platformInitial = order?.platform?.charAt(0)?.toUpperCase() || "O";
   const emoji = platformEmoji[order?.platform?.toLowerCase()] || "🛒";
+  const adminDisplayName = order?.admin?.name || order?.admin?.userName || "Host";
 
   // Generate a consistent subtle color per username for avatars
   const getUserColor = (name = "") => {
@@ -534,9 +535,9 @@ function ChatRoom() {
           <button onClick={() => navigate("/active-orders")} className="cr-back-btn">←</button>
           <div className="cr-avatar">{emoji}</div>
           <div>
-            <div className="cr-room-name">{order?.platform || "Order Room"}</div>
-            <div className="cr-room-meta">
-              {order?.participants?.length || 0} members · Hostel {order?.hostel}
+            <div className="cr-room-name">{adminDisplayName}&apos;s Chatroom</div>
+            <div className="cr-room-meta" style={{ textTransform: "capitalize" }}>
+              {order?.platform || "Order"} · {order?.participants?.length || 0} members · Hostel {order?.hostel}
             </div>
           </div>
         </div>

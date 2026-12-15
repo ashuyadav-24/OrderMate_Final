@@ -5,6 +5,7 @@ import { useTheme } from "../../../context/ThemeContext.jsx";
 import ThemeToggle from "../../ThemeToggle.jsx";
 import { ArrowRight } from "lucide-react";
 import { clearAuthStorage, isTokenExpired } from "../../../utils/auth.js";
+import BrandLogo from "../../BrandLogo.jsx";
 
 function Login() {
   const navigate = useNavigate();
@@ -71,21 +72,8 @@ function Login() {
       <div style={{ maxWidth: 460, width: "100%", margin: "0 auto", padding: "20px 20px 28px", boxSizing: "border-box", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", position: "relative", zIndex: 2 }}>
         {/* Top Bar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 11,
-                background: palette.accentSoft,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 17,
-              }}
-            >
-              🍜
-            </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <BrandLogo size={34} />
             <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: 19, color: palette.text }}>
               OrderMate
             </span>
@@ -128,7 +116,7 @@ function Login() {
               Sign in
             </div>
             <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 16 }}>
-              Enter your email to get a 4-digit OTP.
+              Enter your email address
             </div>
 
             <input

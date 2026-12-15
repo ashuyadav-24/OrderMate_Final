@@ -4,6 +4,7 @@ import { API } from "../../../api/api.js";
 import { useTheme } from "../../../context/ThemeContext.jsx";
 import ThemeToggle from "../../ThemeToggle.jsx";
 import { ArrowRight } from "lucide-react";
+import BrandLogo from "../../BrandLogo.jsx";
 
 function CreateAccount() {
   const navigate = useNavigate();
@@ -68,8 +69,8 @@ function CreateAccount() {
       <div style={{ maxWidth: 460, width: "100%", margin: "0 auto", padding: "20px 20px 28px", boxSizing: "border-box", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 18 }}>🍜</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <BrandLogo size={34} />
             <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: 19, color: palette.text }}>
               OrderMate
             </span>
