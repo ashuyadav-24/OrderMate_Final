@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { clearAuthStorage, isTokenExpired } from "../utils/auth.js";
 
 const ProtectedRoute = ({ children }) => {
   const [loading, setLoading] = useState(true);
@@ -8,13 +9,11 @@ const ProtectedRoute = ({ children }) => {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    if (
-      token &&
-      token !== "undefined" &&
-      token !== "null" &&
-      token.trim() !== ""
-    ) {
+    if (!isTokenExpired(token)) {
       setIsAuth(true);
+    } else {
+      clearAuthStorage();
+      setIsAuth(false);
     }
 
     setLoading(false);
@@ -22,7 +21,7 @@ const ProtectedRoute = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}>
         Loading...
       </div>
     );

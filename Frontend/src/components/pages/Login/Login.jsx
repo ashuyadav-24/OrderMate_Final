@@ -4,6 +4,7 @@ import { API } from "../../../api/api.js";
 import { useTheme } from "../../../context/ThemeContext.jsx";
 import ThemeToggle from "../../ThemeToggle.jsx";
 import { ArrowRight } from "lucide-react";
+import { clearAuthStorage, isTokenExpired } from "../../../utils/auth.js";
 
 function Login() {
   const navigate = useNavigate();
@@ -14,8 +15,10 @@ function Login() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (token) {
-      navigate("/home");
+    if (!isTokenExpired(token)) {
+      navigate("/home", { replace: true });
+    } else if (token) {
+      clearAuthStorage();
     }
   }, [navigate]);
 
