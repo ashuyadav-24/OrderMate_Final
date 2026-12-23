@@ -8,16 +8,22 @@ export const createOrder = async (req, res) => {
   try {
     const { platform, targetAmount, duration, college, hostel } = req.body;
 
-    if (!platform || !targetAmount || !duration || !college || !hostel) {
+    if (!platform || targetAmount === undefined || duration === undefined || !college || !hostel) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    const expiresAt = new Date(Date.now() + duration * 60 * 1000);
+    const target = Number(targetAmount);
+    const dur = Number(duration);
+    if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(dur) || dur <= 0) {
+      return res.status(400).json({ message: "Target amount and duration must be greater than 0" });
+    }
+
+    const expiresAt = new Date(Date.now() + dur * 60 * 1000);
 
     const order = await Order.create({
       platform,
-      targetAmount,
-      duration,
+      targetAmount: target,
+      duration: dur,
       expiresAt,
       createdBy: req.user._id,
       admin: req.user._id,

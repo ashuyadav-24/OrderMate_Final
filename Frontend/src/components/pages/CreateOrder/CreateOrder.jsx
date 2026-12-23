@@ -7,6 +7,22 @@ import BottomNav from "../../BottomNav.jsx";
 import ProfileModal from "../../ProfileModal.jsx";
 import { socket } from "../../../socket";
 
+const HOSTEL_OPTIONS = [
+  { value: "A", label: "Hostel A (Girls)" },
+  { value: "B", label: "Hostel B (Girls)" },
+  { value: "C", label: "Hostel C (Girls)" },
+  { value: "D", label: "Hostel D (Girls)" },
+  { value: "E", label: "Hostel E (Boys)" },
+  { value: "F", label: "Hostel F (Boys)" },
+  { value: "G", label: "Hostel G (Boys)" },
+  { value: "H", label: "Hostel H (Boys)" },
+  { value: "I", label: "Hostel I (Boys)" },
+  { value: "J", label: "Hostel J (Boys)" },
+  { value: "K", label: "Hostel K (Boys)" },
+  { value: "L", label: "Hostel L (Boys)" },
+  { value: "M", label: "Hostel M (Girls)" },
+];
+
 function CreateOrder() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,12 +42,18 @@ function CreateOrder() {
   const [user, setUser] = useState(getStoredUser);
   const [showProfile, setShowProfile] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const validHostel = HOSTEL_OPTIONS.some((h) => h.value === user.hostelName)
+    ? user.hostelName
+    : "";
+
   const [form, setForm] = useState({
     platform: location.state?.platform || "instamart",
     targetAmount: "",
     duration: "",
-    college: user.collegeName || "NIT Jamshedpur",
-    hostel: user.hostelName || "",
+    college: "NIT Jamshedpur",
+    hostel: validHostel,
   });
 
   const platforms = [
@@ -44,22 +66,54 @@ function CreateOrder() {
     { id: "jiomart", name: "JioMart", emoji: "🔵" },
   ];
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.targetAmount || !form.duration || !form.hostel.trim()) {
-      alert("Please fill target amount, duration, and hostel");
+  const handlePositiveNumberChange = (field, raw) => {
+    if (raw === "") {
+      setForm((prev) => ({ ...prev, [field]: "" }));
       return;
     }
+    const num = Number(raw);
+    if (!Number.isNaN(num) && num >= 0) {
+      setForm((prev) => ({ ...prev, [field]: raw }));
+    }
+  };
+
+  const blockInvalidNumKeys = (e) => {
+    if (["-", "+", "e", "E"].includes(e.key)) {
+      e.preventDefault();
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    const target = Number(form.targetAmount);
+    const dur = Number(form.duration);
+
+    if (!form.hostel) {
+      setError("Please select your hostel");
+      return;
+    }
+    if (!Number.isFinite(target) || target <= 0) {
+      setError("Target amount must be greater than 0");
+      return;
+    }
+    if (!Number.isFinite(dur) || dur <= 0) {
+      setError("Duration must be greater than 0 minutes");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await API.post("/orders/create", {
         ...form,
-        targetAmount: Number(form.targetAmount),
-        duration: Number(form.duration),
+        college: "NIT Jamshedpur",
+        targetAmount: target,
+        duration: dur,
       });
       navigate("/active-orders");
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to create order");
+      setError(err.response?.data?.message || "Failed to create order");
     } finally {
       setSubmitting(false);
     }
@@ -171,9 +225,12 @@ function CreateOrder() {
               </label>
               <input
                 type="number"
+                min="1"
+                step="1"
                 placeholder="e.g. 500"
                 value={form.targetAmount}
-                onChange={(e) => setForm((prev) => ({ ...prev, targetAmount: e.target.value }))}
+                onKeyDown={blockInvalidNumKeys}
+                onChange={(e) => handlePositiveNumberChange("targetAmount", e.target.value)}
                 style={inputStyle}
               />
             </div>
@@ -183,43 +240,64 @@ function CreateOrder() {
               </label>
               <input
                 type="number"
+                min="1"
+                step="1"
                 placeholder="e.g. 20"
                 value={form.duration}
-                onChange={(e) => setForm((prev) => ({ ...prev, duration: e.target.value }))}
+                onKeyDown={blockInvalidNumKeys}
+                onChange={(e) => handlePositiveNumberChange("duration", e.target.value)}
                 style={inputStyle}
               />
             </div>
           </div>
 
-          {/* Hostel */}
+          {/* Hostel Dropdown (A-M) */}
           <div>
             <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: palette.textMuted, marginBottom: 6 }}>
               Hostel
             </label>
-            <input
-              placeholder="e.g. Hostel K"
+            <select
               value={form.hostel}
               onChange={(e) => setForm((prev) => ({ ...prev, hostel: e.target.value }))}
-              style={inputStyle}
-            />
+              style={{ ...inputStyle, cursor: "pointer" }}
+            >
+              <option value="">Select your hostel</option>
+              {HOSTEL_OPTIONS.map((h) => (
+                <option key={h.value} value={h.value}>
+                  {h.label}
+                </option>
+              ))}
+            </select>
           </div>
 
-          {/* College */}
+          {/* College (Fixed / Uneditable) */}
           <div>
             <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: palette.textMuted, marginBottom: 6 }}>
               College
             </label>
             <input
-              placeholder="e.g. NIT Jamshedpur"
-              value={form.college}
-              onChange={(e) => setForm((prev) => ({ ...prev, college: e.target.value }))}
-              style={inputStyle}
+              value="NIT Jamshedpur"
+              readOnly
+              disabled
+              style={{
+                ...inputStyle,
+                background: palette.surfaceMuted,
+                color: palette.textMuted,
+                cursor: "not-allowed",
+              }}
             />
           </div>
+
+          {error && (
+            <div style={{ fontSize: 12, color: palette.danger, fontWeight: 600 }}>
+              {error}
+            </div>
+          )}
 
           <button
             type="submit"
             disabled={submitting}
+            className="om-tap"
             style={{
               width: "100%",
               padding: "13px",
